@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="事業所得管理">
+<title>事業所得 管理アプリ</title>
+<style>
+:root{--p:#1a56db;--pl:#ebf5ff;--bg:#f3f4f6;--tx:#111827;--sub:#6b7280;--bd:#e5e7eb;--gr:#059669;--rd:#dc2626;--hh:120px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;background:var(--bg);color:var(--tx);padding-bottom:85px}
+header{background:var(--p);color:#fff;padding:12px 16px 10px;position:sticky;top:0;z-index:100;box-shadow:0 2px 6px rgba(0,0,0,.12)}
+.ht{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:16px;font-weight:700}
+.bd{background:rgba(255,255,255,.2);padding:3px 10px;border-radius:999px;font-size:12px}
+.mn{display:flex;gap:8px}
+.mn button{width:38px;height:38px;border:0;border-radius:10px;background:rgba(255,255,255,.2);color:#fff;font-size:18px;font-weight:700}
+select{flex:1;height:38px;border:0;border-radius:10px;padding:0 12px;font-size:16px;font-weight:700;text-align:center;background:#fff;color:var(--tx)}
+.tabs{display:flex;gap:6px;margin-top:8px}
+.tabs button{flex:1;height:30px;border:0;border-radius:8px;background:rgba(255,255,255,.2);color:#fff;font-weight:700}
+.tabs .on{background:#fff;color:var(--p)}
+.card,.sec{background:#fff;margin:12px;border-radius:14px;box-shadow:0 1px 3px rgba(0,0,0,.06);overflow:hidden}
+.card{padding:14px 16px}
+.sm{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--bd);padding-bottom:10px;margin-bottom:10px}
+.sl{font-size:13px;color:var(--sub);font-weight:600}
+.sv{font-size:24px;font-weight:800;color:var(--p)}
+.grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;text-align:center}
+.gi{background:#f9fafb;padding:6px 4px;border-radius:8px}
+.gt{font-size:11px;color:var(--sub)}.gn{font-size:13px;font-weight:700;margin-top:2px}
+.neg{color:var(--rd)!important}
+.pr{display:flex;gap:8px;align-items:center;margin-top:12px;font-size:12px;color:var(--sub)}
+.sh{background:#f9fafb;padding:10px 14px;font-size:13px;font-weight:700;color:var(--sub);border-bottom:1px solid var(--bd)}
+.row{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--bd);gap:8px}
+.row:last-child{border:0}
+.info{flex:1;min-width:0}.nm{font-size:15px;font-weight:600}
+.nm i{font-style:normal;font-size:10px;color:var(--sub);background:#f3f4f6;border-radius:4px;padding:1px 4px;margin-left:4px}
+.sb{font-size:11px;color:var(--sub);margin-top:2px}
+.ig{display:flex;align-items:center;gap:6px}
+input[type=number],input[type=text]{width:115px;height:38px;border:1px solid #d1d5db;border-radius:8px;padding:0 8px;font-size:16px;font-weight:600;text-align:right;background:#fff}
+input[type=text]{width:150px}
+input.ov{border-color:var(--p);background:var(--pl)}
+.add,.rv{background:var(--pl);color:var(--p);border:1px solid #bfdbfe;border-radius:8px;height:38px;padding:0 10px;font-size:13px;font-weight:700;white-space:nowrap}
+.rv{padding:0 8px;background:#fff;color:var(--sub);border-color:#d1d5db}
+.cv{font-size:14px;font-weight:700;color:var(--gr);text-align:right}
+table{width:100%;border-collapse:collapse;font-size:12px;background:#fff}
+th{position:sticky;top:var(--hh);z-index:5;box-shadow:0 1px 0 var(--bd);background:#f9fafb;color:var(--sub);padding:8px 6px;font-weight:700}
+td{padding:8px 6px;text-align:right;border-bottom:1px solid var(--bd)}
+td:first-child{text-align:left}td small{display:block;color:var(--sub);font-size:10px}
+tr.on{background:var(--pl)}
+.bar{position:fixed;bottom:0;left:0;right:0;background:rgba(255,255,255,.95);backdrop-filter:blur(8px);border-top:1px solid var(--bd);padding:10px 12px calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px;z-index:100}
+.btn{flex:1;height:44px;border:0;border-radius:10px;font-size:14px;font-weight:700}
+.bs{background:var(--p);color:#fff}.bc{background:#10b981;color:#fff}.br{background:#e5e7eb;color:#374151;flex:.6;font-size:12px}
+.bar .btn{font-size:13px;padding:0 2px}.bb{background:#6366f1;color:#fff}.ma.col{flex-direction:column}.ma.col .btn{flex:none}
+.mb{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:200;align-items:flex-end}
+.mb.open{display:flex}
+.ms{background:#fff;width:100%;border-radius:18px 18px 0 0;padding:18px 16px calc(24px + env(safe-area-inset-bottom))}
+.ms input{width:100%;height:48px;font-size:22px;margin:10px 0 12px}
+.ma{display:flex;gap:10px}
+.toast{position:fixed;top:80px;left:50%;transform:translateX(-50%);background:rgba(17,24,39,.9);color:#fff;padding:8px 16px;border-radius:999px;font-size:13px;opacity:0;transition:.3s;z-index:300;pointer-events:none}
+.toast.show{opacity:1}
+</style></head>
+<body>
+<header>
+ <div class="ht"><span>📊 事業所得シート</span><span class="bd" id="age"></span></div>
+ <div class="mn"><button onclick="mv(-1)">◀</button><select id="ym" onchange="go(+this.value)"></select><button onclick="mv(1)">▶</button></div>
+ <div class="tabs"><button id="t_in" class="on" onclick="tab('in')">入力</button><button id="t_ls" onclick="tab('ls')">月別一覧</button><button id="t_tx" onclick="tab('tx')">税額</button></div>
+</header>
+<div id="v_in">
+ <div class="card">
+  <div class="sm"><span class="sl">差引残金（AM列）</span><span class="sv" data-c="AM"></span></div>
+  <div class="grid">
+   <div class="gi"><div class="gt">収入計(L)</div><div class="gn" data-c="L"></div></div>
+   <div class="gi"><div class="gt">経費計(O〜Z)</div><div class="gn" data-c="EXP"></div></div>
+   <div class="gi"><div class="gt">税金計(AA〜AE)</div><div class="gn" data-c="TAX"></div></div>
+   <div class="gi"><div class="gt">社保計(AF〜AK)</div><div class="gn" data-c="INS"></div></div>
+   <div class="gi"><div class="gt">生活費計(BJ)</div><div class="gn" data-c="BJ"></div></div>
+   <div class="gi"><div class="gt">生活費 残(BL)</div><div class="gn" data-c="BL"></div></div>
+  </div>
+  <label class="pr"><input type="checkbox" id="prop" checked>変更を以降の月にも反映（OFFで当月のみ）</label>
+ </div>
+ <div id="main"></div>
+</div>
+<div id="v_ls" style="display:none"></div><div id="v_tx" style="display:none"></div>
+<div class="bar">
+ <button class="btn br" onclick="resetData()">初期値に戻す</button>
+ <button class="btn bs" onclick="save();toast('保存しました')">端末に保存</button>
+ <button class="btn bc" onclick="exportCSV()">CSV出力</button>
+ <button class="btn bb" onclick="$('bm').classList.add('open')">バックアップ</button>
+</div>
+<div class="mb" id="am" onclick="closeAdd()"><div class="ms" onclick="event.stopPropagation()">
+ <b id="at"></b><div class="sb" id="ad"></div>
+ <input type="number" id="ai" inputmode="decimal" placeholder="追加する金額">
+ <div class="ma"><button class="btn br" onclick="closeAdd()">キャンセル</button><button class="btn bs" onclick="confirmAdd()">当月に加算</button></div>
+</div></div>
+<div class="mb" id="bm" onclick="this.classList.remove('open')"><div class="ms" onclick="event.stopPropagation()">
+ <b>💾 バックアップ</b>
+ <div class="sb" style="margin:6px 0 14px">入力内容・年金設定・税額設定をファイル（JSON）で書き出し／読み込みできます。ブラウザのデータを消去すると端末内の保存は失われるため、定期的に書き出してください。</div>
+ <div class="ma col"><button class="btn bs" onclick="exportBackup()">バックアップを書き出す</button><button class="btn bc" onclick="$('bf').click()">バックアップを読み込む</button><button class="btn br" onclick="$('bm').classList.remove('open')">閉じる</button></div>
+ <input type="file" id="bf" accept=".json,application/json" hidden onchange="importBackup(this.files[0])">
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script id="core">
+const M=[["2024-07",57],["2024-08",57],["2024-09",57],["2024-10",57],["2024-11",57],["2024-12",58],["2025-01",58],["2025-02",58],["2025-03",58],["2025-04",58],["2025-05",58],["2025-06",58],["2025-07",58],["2025-08",58],["2025-09",58],["2025-10",58],["2025-11",58],["2025-12",59],["2026-01",59],["2026-02",59],["2026-03",59],["2026-04",59],["2026-05",59],["2026-06",59],["2026-07",59],["2026-08",59],["2026-09",59],["2026-10",59],["2026-11",59],["2026-12",60],["2027-01",60],["2027-02",60],["2027-03",60],["2027-04",60],["2027-05",60],["2027-06",60],["2027-07",60],["2027-08",60],["2027-09",60],["2027-10",60],["2027-11",60],["2027-12",61],["2028-01",61],["2028-02",61],["2028-03",61],["2028-04",61],["2028-05",61],["2028-06",61],["2028-07",61],["2028-08",61],["2028-09",61],["2028-10",61],["2028-11",61],["2028-12",62],["2029-01",62],["2029-02",62],["2029-03",62],["2029-04",62],["2029-05",62],["2029-06",62],["2029-07",62],["2029-08",62],["2029-09",62],["2029-10",62],["2029-11",62],["2029-12",63],["2030-01",63],["2030-02",63],["2030-03",63],["2030-04",63],["2030-05",63],["2030-06",63],["2030-07",63],["2030-08",63],["2030-09",63],["2030-10",63],["2030-11",63],["2030-12",64],["2031-01",64],["2031-02",64],["2031-03",64],["2031-04",64],["2031-05",64],["2031-06",64],["2031-07",64],["2031-08",64],["2031-09",64],["2031-10",64],["2031-11",64],["2031-12",65],["2032-01",65],["2032-02",65],["2032-03",65],["2032-04",65],["2032-05",65],["2032-06",65],["2032-07",65],["2032-08",65],["2032-09",65],["2032-10",65],["2032-11",65],["2032-12",66],["2033-01",66],["2033-02",66],["2033-03",66],["2033-04",66],["2033-05",66],["2033-06",66],["2033-07",66],["2033-08",66],["2033-09",66],["2033-10",66],["2033-11",66],["2033-12",67],["2034-01",67],["2034-02",67],["2034-03",67],["2034-04",67],["2034-05",67],["2034-06",67],["2034-07",67],["2034-08",67],["2034-09",67],["2034-10",67],["2034-11",67],["2034-12",68],["2035-01",68],["2035-02",68],["2035-03",68],["2035-04",68],["2035-05",68],["2035-06",68],["2035-07",68],["2035-08",68],["2035-09",68],["2035-10",68],["2035-11",68],["2035-12",69],["2036-01",69],["2036-02",69],["2036-03",69],["2036-04",69],["2036-05",69],["2036-06",69],["2036-07",69],["2036-08",69],["2036-09",69],["2036-10",69],["2036-11",69],["2036-12",70],["2037-01",70],["2037-02",70],["2037-03",70],["2037-04",70],["2037-05",70],["2037-06",70],["2037-07",70],["2037-08",70],["2037-09",70],["2037-10",70],["2037-11",70],["2037-12",71],["2038-01",71],["2038-02",71],["2038-03",71],["2038-04",71],["2038-05",71],["2038-06",71],["2038-07",71],["2038-08",71],["2038-09",71],["2038-10",71],["2038-11",71],["2038-12",72],["2039-01",72],["2039-02",72],["2039-03",72],["2039-04",72],["2039-05",72],["2039-06",72],["2039-07",72],["2039-08",72],["2039-09",72],["2039-10",72],["2039-11",72],["2039-12",73],["2040-01",73],["2040-02",73],["2040-03",73],["2040-04",73],["2040-05",73],["2040-06",73],["2040-07",73],["2040-08",73],["2040-09",73],["2040-10",73],["2040-11",73],["2040-12",74],["2041-01",74],["2041-02",74],["2041-03",74],["2041-04",74],["2041-05",74],["2041-06",74],["2041-07",74],["2041-08",74],["2041-09",74],["2041-10",74],["2041-11",74],["2041-12",75],["2042-01",75],["2042-02",75],["2042-03",75],["2042-04",75],["2042-05",75],["2042-06",75],["2042-07",75],["2042-08",75],["2042-09",75],["2042-10",75],["2042-11",75],["2042-12",76],["2043-01",76],["2043-02",76],["2043-03",76],["2043-04",76],["2043-05",76],["2043-06",76],["2043-07",76],["2043-08",76],["2043-09",76],["2043-10",76],["2043-11",76],["2043-12",77],["2044-01",77],["2044-02",77],["2044-03",77],["2044-04",77],["2044-05",77],["2044-06",77],["2044-07",77],["2044-08",77],["2044-09",77],["2044-10",77],["2044-11",77],["2044-12",78],["2045-01",78],["2045-02",78],["2045-03",78],["2045-04",78],["2045-05",78],["2045-06",78],["2045-07",78],["2045-08",78],["2045-09",78],["2045-10",78],["2045-11",78],["2045-12",79],["2046-01",79],["2046-02",79],["2046-03",79],["2046-04",79],["2046-05",79],["2046-06",79],["2046-07",79],["2046-08",79],["2046-09",79],["2046-10",79],["2046-11",79],["2046-12",80],["2047-01",80],["2047-02",80],["2047-03",80],["2047-04",80],["2047-05",80],["2047-06",80],["2047-07",80],["2047-08",80],["2047-09",80],["2047-10",80],["2047-11",80],["2047-12",81],["2048-01",81],["2048-02",81],["2048-03",81],["2048-04",81],["2048-05",81],["2048-06",81],["2048-07",81],["2048-08",81],["2048-09",81],["2048-10",81],["2048-11",81],["2047-12",82]];const OV=[{"N":290000,"Q":7000,"V":9925,"AA":30000,"AF":94020,"AI":368230,"AV":13257,"AW":4539,"AY":100000,"AZ":17000,"BA":21000,"BB":6500,"BC":5000,"BD":50000,"BE":10000,"BF":5000,"BG":44000,"C":550000},{"V":9683,"AF":93200,"AI":0,"AV":16992,"AW":6057},{"V":9723,"AV":15386,"AW":2418},{"V":9683,"AB":138500,"AJ":15000,"AV":13280,"AW":2687,"AQ":-4291,"AR":"携帯代終了"},{"Q":0,"Y":10000,"AV":14520,"AW":2402},{"P":22350,"Q":7000,"AB":0,"AV":16940,"AW":2519},{"P":0,"V":6246,"AA":20000,"AB":158500,"AJ":0,"AV":26300,"AW":12265,"PT":57432,"C":492568},{"V":9728,"Z":7500,"AB":20000,"AJ":15000,"AK":18400,"AV":25493,"AW":32618,"AZ":0},{"N":310000,"Q":0,"V":10783,"AV":20685,"AW":500,"AZ":17000,"AQ":-3500,"AR":"ベット代終了"},{"N":305000,"Q":7000,"Y":50000,"AE":18656,"AF":0,"AV":22970,"AZ":0,"WA":2244},{"P":7000,"V":10793,"Y":10000,"AE":7000,"AV":13737,"AZ":17000},{"P":0,"AA":18000,"AB":18000,"AF":72030,"AV":12913,"AZ":0,"WA":33000},{"Q":0,"V":10806,"AF":71900,"AV":12424,"AW":6380,"AY":90000,"AZ":17000},{"N":280000,"Q":7000,"V":10784,"AV":12806,"AZ":0,"BA":24000,"BB":2200},{"AV":13258,"AZ":17000,"C":502568},{"N":300000,"Q":0,"AV":11667,"AZ":0,"AQ":-4400,"AR":"ムートン終了"},{"N":310000,"Q":7000,"AA":10000,"AV":14422,"AZ":17000},{"AV":18453,"AZ":0},{"N":300000,"V":11091,"X":69000,"Y":8000,"AA":27000,"AB":29400,"AV":26252,"AY":97000,"AZ":17000,"BA":28000,"BF":10000,"PT":80123,"C":539877},{"N":285000,"V":10893,"AV":22477,"AZ":0},{"V":10785,"AV":18711,"AW":6382,"AZ":17000},{"N":300000,"Q":0,"V":10783,"AF":0,"AI":17600,"AV":17946,"AW":6380,"AZ":0,"BG":46000},{"Q":7000,"AV":11409,"AZ":17000},{"Q":0,"V":10464,"AF":85220,"AV":10173,"AZ":0},{"Q":7000,"V":9045,"AF":85000,"AV":12151,"AW":19220,"AZ":17000},{"Q":0,"AV":11139,"AW":9054,"AZ":0,"AQ":-16233,"AR":"太陽光終了"},{"Q":7000,"AV":13203,"AW":53280,"AZ":17000,"BD":43000,"AQ":-7306,"AR":"ソラ大樹生命終了"},{"Q":0,"AV":15389,"AW":5754,"AZ":0,"BA":19000,"BD":75000,"BE":25000,"BF":31000,"BG":47000,"BH":15000},{"Q":7000,"AV":20000,"AZ":17000},{"Q":0,"AI":0,"AK":0,"AV":23000,"AZ":0},{"P":5000,"Q":7000,"X":70000,"AA":34000,"AB":39000,"AV":27000,"AZ":17000,"PT":44100,"C":575900},{"AZ":0},{"F":24016.666667,"G":23400,"H":120691.666667,"N":184000,"AJ":75000,"AV":22000,"AZ":17000},{"AF":0,"AZ":0},{"AV":15000,"AY":85000,"AZ":17000},{"AF":81000,"AZ":0,"BF":21000,"AQ":-9900,"AR":"モカ代金終了"},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AZ":0},{"AV":20000,"AZ":17000,"AQ":-16364,"AR":"貯蓄大樹生命終了"},{"AZ":0,"BD":56000},{"AA":36000,"AV":27000,"AZ":17000,"BG":39000,"PT":41796,"C":558204},{"AZ":0},{"AV":22000,"AZ":17000},{"AF":0,"AZ":0},{"AV":15000,"AZ":17000},{"AF":93000,"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000,"AQ":-9900,"AR":"バイク"},{"AZ":0,"BF":11000,"AQ":-2860,"AR":"水代金"},{"AV":20000,"AZ":17000,"AQ":-3600,"AR":"エアコン"},{"D":60440.448,"E":122188.008,"AZ":0},{"N":26000,"Q":0,"X":30000,"AA":64116,"AB":52000,"AJ":0,"AV":27000,"AZ":17000,"BG":35000,"PT":41796},{"AZ":0,"AQ":-10000,"AR":"ソラパソコン"},{"AV":22000,"AZ":17000,"AQ":-21000,"AR":"車のローン終了"},{"AF":0,"AZ":0},{"AV":15000,"AZ":17000},{"AF":96000,"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AZ":0},{"AV":20000,"AZ":17000},{"AZ":0},{"AV":27000,"AZ":17000,"BG":21000},{"AZ":0},{"AV":22000,"AZ":17000},{"AF":0,"AZ":0},{"AV":15000,"AZ":17000},{"AF":98000,"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AZ":0},{"AV":20000,"AZ":17000},{"AZ":0,"AQ":-156748},{"AV":27000,"AZ":17000,"BG":9000},{"AZ":0},{"AV":22000,"AZ":17000},{"AF":0,"AZ":0},{"AV":15000,"AZ":17000},{"AF":90000,"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000,"AQ":-7700,"AR":"カーペット終了"},{"AZ":0},{"AV":20000,"AZ":17000},{"I":30600,"AZ":0,"AR":"住宅ローン完済予定","C":-1796},{"N":0,"P":0,"AA":17000,"AB":17000,"AF":70000,"AV":25000,"AZ":17000,"BD":42000,"BG":8000,"AQ":-12156,"AR":"貯蓄大樹生命終了"},{"AZ":0,"AQ":-22195,"AR":"屋根・外壁塗装終了"},{"AZ":17000},{"AF":0,"AZ":0},{"AZ":17000},{"AF":70000,"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000,"BG":7000},{"AZ":0},{"AZ":17000},{"AF":0,"AZ":0},{"AZ":17000},{"AF":70000,"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000,"BG":0,"AQ":-16707,"AR":"蓄電池終了"},{"AZ":0},{"AZ":17000},{"AF":0,"AZ":0},{"AZ":17000},{"AF":70000,"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AF":0,"AZ":0},{"AZ":17000},{"AF":70000,"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AZ":0,"AR":"住宅ローン終了（156748)"},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AF":0,"AZ":0},{"AZ":17000},{"AF":70000,"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AZ":0},{"X":0,"AZ":17000},{"I":89167,"AZ":0},{"AZ":17000},{"AF":0,"AZ":0},{"AZ":17000},{"AF":70000,"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AZ":0},{"I":90000,"AZ":17000},{"AZ":0},{"AZ":17000},{"AF":0,"AZ":0},{"AZ":17000},{"AF":70000,"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AF":0,"AZ":0},{"AZ":17000},{"AF":70000,"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AF":0,"AZ":0},{"AZ":17000},{"AF":70000,"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AF":0,"AZ":0},{"AZ":17000},{"AF":70000,"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"H":0,"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AF":0,"AZ":0},{"AZ":17000},{"AF":70000,"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AF":0,"AZ":0},{"AZ":17000},{"AF":70000,"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AF":0,"AZ":0},{"AZ":17000},{"AF":70000,"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AF":0,"AZ":0},{"AZ":17000},{"AF":70000,"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AF":0,"AZ":0},{"AZ":17000},{"AF":70000,"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"G":0,"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AF":0,"AZ":0},{"AZ":17000},{"AF":70000,"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AF":0,"AZ":0},{"AZ":17000},{"AF":70000,"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AZ":0},{"AZ":17000},{"AZ":0}];
+const COLS=[['C','事業収入'],['PT','バイト代'],['D','基礎年金'],['E','厚生年金'],['F','企業年金'],['G','個人年金'],['H','退職金'],['I','配偶者'],['L','収入計','c'],['N','給与'],['O','雑費'],['P','交際費'],['Q','交通費'],['R','家事関連費'],['S','電気代(按分)','c'],['T','火災保険料'],['U','水道代'],['V','電話代'],['W','通信費(按分)','c'],['X','賞与'],['Y','福利厚生'],['Z','車保険'],['AA','所得税'],['AB','住民税'],['AC','個人事業税'],['AD','消費税'],['AE','固定資産税'],['AF','健康(医療分)'],['AG','健保(介護分)'],['AH','健保(支援分)'],['AI','国民年金'],['AJ','iDeCo'],['AK','年金基金'],['EXP','経費計','c'],['TAX','税金計','c'],['INS','社保計','c'],['AM','残金','c'],['AQ','ローン金額','n'],['AR','摘要','t'],['AS','ローン残高','c'],['AT','各ローン引き後','c'],['AV','電気(全体)'],['AW','通信(全体)'],['WA','通信費 調整額','n'],['AY','食費'],['AZ','水道代'],['BA','携帯代'],['BB','新聞'],['BC','車'],['BD','保険'],['BE','衣料・雑貨'],['BF','娯楽'],['BG','返済'],['BH','交通費'],['BI','その他'],['BJ','生活費計','c'],['BL','残','c']];
+const Lb={},Kd={};COLS.forEach(([k,l,t])=>{Lb[k]=l;Kd[k]=t||'i'});
+const IN=COLS.filter(c=>!c[2]).map(c=>c[0]),NI=COLS.filter(c=>c[2]=='n'||c[2]=='t').map(c=>c[0]),INP=IN.concat(NI);
+const T=x=>Math.trunc(+x.toFixed(6));
+const TY={"2025":{"bs":580000,"bj":430000,"fy":630000,"fj":450000,"ls":90000,"lj":60000,"bp":50000,"ao":650000,"byt":689189,"bd":650000,"dep":155095,"fn":61000},"2026":{"bs":620000,"bj":430000,"fy":630000,"fj":450000,"ls":90000,"lj":60000,"bp":50000,"ao":650000,"byt":961477,"bd":740000,"dep":315560,"fn":70000},"2027":{"bs":620000,"bj":430000,"fy":0,"fj":0,"ls":84000,"lj":63000,"bp":0,"ao":650000,"byt":529200,"bd":740000,"dep":227548,"fn":70000},"2028":{"bs":620000,"bj":430000,"fy":0,"fj":0,"ls":50000,"lj":50000,"bp":0,"ao":650000,"byt":501552,"bd":6900000,"dep":227548,"fn":65000},"2029":{"bs":580000,"bj":430000,"fy":0,"fj":0,"ls":50000,"lj":50000,"bp":0,"ao":650000,"byt":501552,"bd":650000,"dep":227548,"fn":65000}},BR=[[1950000,.05],[3300000,.1],[6950000,.2],[9000000,.23],[18000000,.33],[4e7,.4],[1e9,.45]];
+let TS={on:false,from:'2026-01',y:{}},TX={};
+const PRM=y=>{const p={pd:0};for(let k=2025;k<=y;k++)Object.assign(p,TY[k],TS.y[k]);return p};
+function calcTax(x){
+ const p=x.p,pd=x.pen>0?(p.pd||(1.3e6<x.pen?7e5+(x.pen-1.3e6)*.25:7e5)):0;
+ const inc=x.sales+x.pen+x.byt-x.exp-p.ao-Math.min(x.byt,p.bd)-pd;
+ const ti=T(Math.max(0,inc-(p.bs+p.fy+p.ls+p.bp+x.she))),tj=T(Math.max(0,inc-(p.bj+p.fj+p.lj+x.she)));
+ let t=0,lo=0;for(const [hi,r] of BR){if(ti>lo)t+=(Math.min(ti,hi)-lo)*r;lo=hi}
+ t=T(t);return{inc:T(inc),pd:T(pd),ti,tj,it:t+T(t*.021),rt:Math.max(0,Math.ceil(tj*.1)+6000-(p.fn?p.fn-2000:0))};
+}
+function taxPass(){
+ TX={};const A={};
+ M.forEach(([ym],i)=>{const y=+ym.slice(0,4),e=E[i];if(y<2025)return;const a=A[y]||(A[y]={sales:0,byt:0,pen:0,exp:0,she:0});
+  a.sales+=e.C;a.byt+=e.PT;a.pen+=e.D+e.E+e.F+e.G+e.H+e.I;
+  a.exp+=e.O+e.P+e.Q+e.R+e.T+e.U+e.V+e.AE+T(e.AV*20/30*8/24)+T(e.AW*8/24*20/30+e.WA);
+  a.she+=e.AF+e.AG+e.AH+e.AI+e.AJ+e.AK});
+ for(const y in A){const p=PRM(+y),a=A[y];TX[y]=calcTax({sales:a.sales,pen:a.pen,byt:a.byt,exp:a.exp+p.dep,she:a.she,p})}
+ if(TS.on)M.forEach(([ym],i)=>{const y=+ym.slice(0,4);if(ym>=TS.from&&ym>='2026-01'&&TX[y]){E[i].AA=T(TX[y].it/12);E[i].AB=T(TX[y].rt/12)}});
+}
+const P0={d1:0.144,bq:70608,br:142743},BND={'2026-12':.24,'2027-12':.192,'2028-12':.144,'2029-12':.096,'2030-12':.048,'2031-12':0};
+let P={...P0},O=JSON.parse(JSON.stringify(OV)),E=[],R=[];
+function calcAll(){
+ E=[];R=[];let s=0;
+ M.forEach((m,i)=>{const ym=m[0],o=O[i]||{},p=E[i-1]||{},e={};
+  IN.forEach(k=>e[k]=k in o?o[k]:(p[k]||0));
+  if(ym>='2026-12'){const b=BND[ym];e.D=b===undefined?p.D:b<P.d1-1e-9?p.D:Math.abs(b-P.d1)<1e-9?T(P.bq*(1-P.d1)):0;e.E=ym<='2031-12'?(e.D?T(P.br*(1-P.d1)):0):p.E}
+  NI.forEach(k=>e[k]=o[k]??(Kd[k]=='t'?'':0));
+  E.push(e)});
+ for(let i=M.length-1;i>=0;i--){R[i]={AS:s};s+=E[i].AQ}
+ taxPass();
+ M.forEach(([ym,ag],i)=>{
+  const e=E[i],r=R[i],pen=e.D+e.E+e.F+e.G+e.H+e.I;
+  r.L=T(e.C+e.PT+pen);
+  r.S=T(e.AV*20/30*8/24);r.W=T(e.AW*8/24*20/30+e.WA);
+  r.EXP=T(e.O+e.P+e.Q+e.R+r.S+e.T+e.U+e.V+r.W+e.X+e.Y+e.Z);
+  r.TAX=T(e.AA+e.AB+e.AC+e.AD+e.AE);
+  r.INS=T(e.AF+e.AG+e.AH+e.AI+e.AJ+e.AK);
+  r.AM=T(r.L-r.EXP-r.TAX-r.INS);
+  r.BJ=T(e.AV+e.AW+e.AY+e.AZ+e.BA+e.BB+e.BC+e.BD+e.BE+e.BF+e.BG+e.BH+e.BI-r.W-r.S);
+  r.AT=T((ym<'2026-01'?e.N:r.AM)+r.AS-e.AV-e.AW+r.S+r.W);
+  r.BL=T(r.AT-r.BJ);
+ });
+}
+</script>
+<script>
+const $=id=>document.getElementById(id),KEY='jigyo_shotoku_v2';
+const setHH=()=>document.documentElement.style.setProperty('--hh',document.querySelector('header').offsetHeight+'px');
+const SEC=[['⚡ 出先入力（＋加算は当月のみ）','P Q O R','',1],['💰 収入・年金','C PT D E F G H I','L'],['👤 給与','N',''],['🧾 経費','T U V X Y Z','EXP'],['🏠 家事按分（電気×20/30×8/24 ／ 通信×8/24×20/30）','AV AW WA','S W'],['🏛 税金','AA AB AC AD AE','TAX'],['🏥 社会保険・積立','AF AG AH AI AJ AK','INS'],['🏦 ローン・備考','AQ AR','AS'],['🛒 生活費','AY AZ BA BB BC BD BE BF BG BH BI','BJ AT BL']];
+const NOTE={PT:'事業収入(C)とは別枠。税額計算では給与として扱います',N:'※残金(AM)の計算には含まれません',AQ:'単発入力（前月から継承しません）',WA:'単発の加算（例: 端末代）',AR:'単発のメモ'};
+let cur=0,addK=null;
+const fmt=x=>{x=Math.round(x)||0;return(x<0?'-':'')+'¥'+Math.abs(x).toLocaleString()},nf=x=>(Math.round(x)||0).toLocaleString();
+function save(){try{localStorage.setItem(KEY,JSON.stringify(O));localStorage.setItem(KEY+'p',JSON.stringify(P));localStorage.setItem(KEY+'t',JSON.stringify(TS))}catch(e){}}
+function setP(k,v){P[k]=parseFloat(v)||0;save();refresh()}
+const PS=()=>`<div class="sec"><div class="sh">⚙ 年金設定（シートの D1・BQ3・BR3）</div><div class="row"><div class="info"><div class="nm">受給開始（繰上げ）<i>D1</i></div><div class="sb">2026年12月以降の基礎年金・厚生年金に反映</div></div><select style="flex:none;width:170px;font-size:14px" onchange="setP('d1',this.value)">${[[.24,'60歳から（24.0%減）'],[.192,'61歳から（19.2%減）'],[.144,'62歳から（14.4%減）'],[.096,'63歳から（9.6%減）'],[.048,'64歳から（4.8%減）'],[0,'65歳から（減額なし）']].map(([v,t])=>`<option value="${v}" ${Math.abs(v-P.d1)<1e-9?'selected':''}>${t}</option>`).join('')}</select></div>`+[['bq','基礎年金 満額（月）','BQ3'],['br','厚生年金（月・減額前）','BR3']].map(([k,t,c])=>`<div class="row"><div class="nm">${t}<i>${c}</i></div><input type="number" inputmode="numeric" value="${P[k]}" onchange="setP('${k}',this.value)"></div>`).join('')+'</div>';
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),1800)}
+const row=(k,q)=>{const t=Kd[k]=='t'?'text':'number';return`<div class="row"><div class="info"><div class="nm">${Lb[k]}<i>${k}</i></div>${NOTE[k]?`<div class="sb">${NOTE[k]}</div>`:''}<div class="sb" id="s_${k}"></div></div><div class="ig">${q?`<button class="add" onclick="openAdd('${k}')">＋加算</button>`:''}<button class="rv" id="r_${k}" title="前月の値に戻す" onclick="revert('${k}')">↩</button><input id="f_${k}" type="${t}" ${t=='number'?'inputmode="decimal" step="any"':''} onchange="setF('${k}',this.value)"></div></div>`};
+function init(){
+ try{const s=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(s)&&s.length==M.length)O=s}catch(e){}
+ try{const q=JSON.parse(localStorage.getItem(KEY+'p'));if(q)P={...P0,...q}}catch(e){}
+ try{const q=JSON.parse(localStorage.getItem(KEY+'t'));if(q)TS={...TS,...q}}catch(e){}
+ $('ym').innerHTML=M.map(([y,a],i)=>`<option value="${i}">${y.replace('-','年')}月（${a}歳）</option>`).join('');
+ $('main').innerHTML=PS()+SEC.map(([t,inp,cal,q])=>`<div class="sec"><div class="sh">${t}</div>`+inp.split(' ').filter(Boolean).map(k=>row(k,q)).join('')+cal.split(' ').filter(Boolean).map(k=>`<div class="row"><div class="nm">${Lb[k]}<i>${k}</i></div><div class="cv" data-c="${k}"></div></div>`).join('')+'</div>').join('');
+ const d=new Date(),ty=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'),i=M.findIndex(m=>m[0]>=ty);
+ cur=i<0?M.length-1:i;$('ym').value=cur;
+ setHH();
+ refresh();
+}
+function refresh(){calcAll();render();if($('v_ls').style.display!='none')renderList();if($('v_tx').style.display!='none')renderTx()}
+function render(){
+ const e=E[cur],r=R[cur],o=O[cur]||{};
+ $('age').textContent=M[cur][1]+'歳';
+ INP.forEach(k=>{const el=$('f_'+k);if(!el)return;
+  el.value=Kd[k]=='t'?e[k]:+e[k].toFixed(2);el.classList.toggle('ov',k in o);
+  $('r_'+k).style.display=Kd[k]=='i'&&k in o?'':'none';
+  $('s_'+k).textContent=Kd[k]=='i'?(k in o?'この月で個別設定':'前月から継承'):'';
+  if(k=='D'||k=='E'){const a=M[cur][0]>='2026-12';el.disabled=a;if(a){el.classList.remove('ov');$('r_'+k).style.display='none';$('s_'+k).textContent='年金設定(D1)から自動計算'}}
+  if(k=='AA'||k=='AB'){const a=TS.on&&M[cur][0]>=TS.from&&M[cur][0]>='2026-01';el.disabled=a;if(a){el.classList.remove('ov');$('r_'+k).style.display='none';$('s_'+k).textContent='税額タブの自動計算'}}});
+ document.querySelectorAll('[data-c]').forEach(el=>{const v=r[el.dataset.c];el.textContent=fmt(v);el.classList.toggle('neg',v<0)});
+}
+function put(k,v,only){
+ const i=cur,o=O[i]||(O[i]={}),t=Kd[k];
+ if(t=='t')v?o[k]=v:delete o[k];
+ else{v=parseFloat(v)||0;
+  if(t=='n')v?o[k]=v:delete o[k];
+  else{const old=E[i][k];
+   if(i&&v===E[i-1][k])delete o[k];else o[k]=v;
+   if(only&&i+1<M.length){const q=O[i+1]||(O[i+1]={});if(!(k in q))q[k]=old}}}
+ save();refresh();
+}
+const setF=(k,v)=>put(k,v,!$('prop').checked);
+function revert(k){delete(O[cur]||{})[k];save();refresh()}
+function go(i){cur=i;$('ym').value=i;render();if($('v_ls').style.display!='none')renderList()}
+function mv(d){if(cur+d>=0&&cur+d<M.length)go(cur+d)}
+function tab(t){['in','ls','tx'].forEach(v=>{$('v_'+v).style.display=v==t?'':'none';$('t_'+v).classList.toggle('on',v==t)});setHH();if(t=='ls'){renderList();const x=document.querySelector('tr.on');x&&x.scrollIntoView({block:'center'})}else{if(t=='tx')renderTx();scrollTo(0,0)}}
+let txY=2026;
+const TL={bs:'基礎控除（所得税）',bj:'基礎控除（住民税）',fy:'扶養控除（所得税）',fj:'扶養控除（住民税）',ls:'生命保険料控除（所得税）',lj:'生命保険料控除（住民税）',bp:'基礎特別控除',ao:'青色申告特別控除',bd:'バイト給与所得控除（上限）',pd:'年金控除額（0＝自動計算）',dep:'減価償却費',fn:'ふるさと納税額'};
+function setTx(k,v){TS[k]=v||(k=='from'?'2026-01':v);save();refresh()}
+function setTp(k,v){(TS.y[txY]||(TS.y[txY]={}))[k]=parseFloat(v)||0;save();refresh()}
+function renderTx(){
+ const p=PRM(txY),o=TS.y[txY]||{};
+ $('v_tx').innerHTML=`<div class="card"><label class="pr" style="margin:0;font-weight:700;color:var(--tx)"><input type="checkbox" ${TS.on?'checked':''} onchange="setTx('on',this.checked)">所得税・住民税を自動計算してAA・AB列に反映</label><div class="sb" style="margin:6px 0 10px">年額÷12の月割で反映します。反映開始月以降は、AA・ABの手入力値は使われません。</div><div class="row" style="padding:0"><div class="nm">反映開始月</div><input type="month" value="${TS.from}" onchange="setTx('from',this.value)" style="height:38px;border:1px solid #d1d5db;border-radius:8px;padding:0 8px;font-size:16px"></div></div>
+<div class="sec" style="overflow:visible"><div class="sh" style="border-radius:14px 14px 0 0">年別の税額（円）／行タップで下の設定を切替</div><table><thead><tr><th>年</th><th>事業所得</th><th>年金控除</th><th>所得税</th><th>住民税*</th></tr></thead><tbody>${Object.keys(TX).map(y=>{return`<tr class="${y==txY?'on':''}" onclick="txY=${y};renderTx()"><td>${y}</td><td>${nf(TX[y].inc)}</td><td>${nf(TX[y].pd)}</td><td>${nf(TX[y].it)}</td><td>${nf(TX[y].rt)}</td></tr>`}).join('')}</tbody></table><div class="sb" style="padding:8px 14px">*住民税は、その年の所得で計算した金額です（翌年の支払いに備えた引き当て）。</div></div>
+<div class="sec"><div class="sh">⚙ ${txY}年の設定（変更は以降の年にも引き継ぎ）</div>${Object.keys(TL).map(k=>`<div class="row"><div class="nm">${TL[k]}</div><input type="number" inputmode="numeric" class="${k in o?'ov':''}" value="${p[k]}" onchange="setTp('${k}',this.value)"></div>`).join('')}</div>`}
+function renderList(){
+ $('v_ls').innerHTML='<table><thead><tr><th>年月</th><th>収入計</th><th>経費</th><th>税・社保</th><th>残金</th><th>生活残</th></tr></thead><tbody>'+M.map(([y,a],i)=>{const r=R[i];return`<tr class="${i==cur?'on':''}" onclick="go(${i});tab('in')"><td>${y.slice(2).replace('-','/')}<small>${a}歳</small></td><td>${nf(r.L)}</td><td>${nf(r.EXP)}</td><td>${nf(r.TAX+r.INS)}</td><td class="${r.AM<0?'neg':''}">${nf(r.AM)}</td><td class="${r.BL<0?'neg':''}">${nf(r.BL)}</td></tr>`}).join('')+'</tbody></table>';
+}
+function openAdd(k){addK=k;$('at').textContent=Lb[k]+' に加算（当月のみ）';$('ad').textContent='現在の金額: '+fmt(E[cur][k]);$('ai').value='';$('am').classList.add('open');setTimeout(()=>$('ai').focus(),100)}
+function closeAdd(){$('am').classList.remove('open')}
+function confirmAdd(){const a=parseFloat($('ai').value)||0;if(a&&addK){put(addK,E[cur][addK]+a,true);toast('加算しました')}closeAdd()}
+function resetData(){if(confirm('入力した変更をすべて破棄して、Excelシートの初期値に戻しますか？')){try{localStorage.removeItem(KEY);localStorage.removeItem(KEY+'p');localStorage.removeItem(KEY+'t')}catch(e){}O=JSON.parse(JSON.stringify(OV));P={...P0};TS={on:false,from:'2026-01',y:{}};init();toast('初期値に戻しました')}}
+function exportBackup(){
+ const d=new Date(),z=n=>String(n).padStart(2,'0'),a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'jigyo_shotoku',ver:2,saved:d.toISOString(),O,P,TS})],{type:'application/json'}));
+ a.download=`jigyo_shotoku_backup_${d.getFullYear()}${z(d.getMonth()+1)}${z(d.getDate())}.json`;a.click();toast('バックアップを書き出しました');
+}
+async function importBackup(f){
+ if(!f)return;
+ try{const j=JSON.parse(await f.text());
+  if(j.app!='jigyo_shotoku'||!Array.isArray(j.O)||j.O.length!=M.length)throw 0;
+  if(!confirm('現在の入力内容を、このバックアップ（'+(j.saved||'').slice(0,10)+'）の内容で置き換えます。よろしいですか？'))return;
+  O=j.O.map(o=>o||{});P={...P0,...j.P};TS={on:false,from:'2026-01',y:{},...j.TS};save();$('bm').classList.remove('open');init();toast('読み込みました')
+ }catch(e){alert('このファイルはバックアップとして読み込めませんでした。')}
+ finally{$('bf').value=''}
+}
+function exportCSV(){
+ const q=s=>'"'+String(s).replace(/"/g,'""')+'"';
+ const rows=[['年月','年齢',...COLS.map(c=>`${c[1]}(${c[0]})`)].map(q).join(',')];
+ M.forEach(([y,a],i)=>rows.push([y,a,...COLS.map(([k,,t])=>t=='c'?Math.round(R[i][k]*100)/100:t=='t'?q(E[i][k]):E[i][k])].join(',')));
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([new Uint8Array([239,187,191]),rows.join('\n')],{type:'text/csv;charset=utf-8'}));a.download='事業所得_全月.csv';a.click();
+}
+init();
+</script>
+</body></html>

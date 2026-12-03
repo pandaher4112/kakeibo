@@ -10,7 +10,7 @@
 :root[data-theme="dark"] .app{background:linear-gradient(135deg,var(--d1),var(--d2))}
 *{box-sizing:border-box}html{height:100%}
 body{margin:0;min-height:100%;background:linear-gradient(170deg,var(--bg),var(--bg2));background-attachment:fixed;color:var(--tx);font:16px/1.5 -apple-system,"Hiragino Maru Gothic ProN","Hiragino Sans","Yu Gothic",sans-serif;overflow-x:hidden}
-body.app{overflow:hidden}
+body.inapp{overflow:hidden}
 .blob{position:fixed;border-radius:50%;filter:blur(40px);opacity:.55;z-index:0;pointer-events:none}
 .b1{width:220px;height:220px;background:#ffc6dd;top:-60px;right:-60px}.b2{width:200px;height:200px;background:#c8e2ff;bottom:60px;left:-70px}.b3{width:150px;height:150px;background:#d9f5e3;top:46%;right:-50px}
 #home{position:relative;z-index:1;max-width:520px;margin:0 auto;padding:22px 18px 40px}
@@ -59,7 +59,7 @@ body.app{overflow:hidden}
    <a class="app" href="#asset" data-s="🍀" style="--g1:#e4dcfa;--g2:#f6f1ff;--d1:#3a3158;--d2:#2d2646"><div class="ic">💎</div><div><div class="nm">資産管理</div><div class="ds">資産のようすを見守ろう</div></div><div class="go">›</div></a>
    <a class="app" href="#jigyo" data-s="🧾" style="--g1:#ffe2c9;--g2:#fff3e6;--d1:#52371f;--d2:#3f2b1a"><div class="ic">💼</div><div><div class="nm">事業所得管理</div><div class="ds">売上と経費をまとめて管理</div></div><div class="go">›</div></a>
  </section>
- <div class="tip">共有ボタンから「ホーム画面に追加」すると、アプリみたいに使えます 🌸<br>最終更新：12/2</div>
+ <div class="tip">共有ボタンから「ホーム画面に追加」すると、アプリみたいに使えます 🌸<br>最終更新：12/3</div>
 </main>
 <div id="view" hidden>
  <div class="bar"><a class="home" href="#">🏠 ホーム</a><div class="vt" id="vt"></div><a class="orig" id="orig" target="_blank" rel="noopener" title="元のページを開く">↗</a>
@@ -70,11 +70,16 @@ body.app{overflow:hidden}
  <div class="dlb"><button id="dl1">💾 ファイルに保存</button><button id="dl2">📤 共有（ファイルAppなどへ）</button><button id="dl3">📋 コピー</button></div><button class="dlx" id="dlx">閉じる</button></div></div>
 <script>
 window.__pouchSave=o=>new Promise(res=>{const box=$('dl'),data=String(o.data);
- $('dls').textContent=`${o.filename}（${Math.max(1,Math.ceil(data.length/1024))}KB）`;$('dlt').hidden=true;$('dlt').value=data;box.hidden=false;
+ $('dls').textContent=`${o.filename}（${Math.max(1,Math.ceil(data.length/1024))}KB）`;$('dlt').hidden=true;$('dlt').value=data;box.hidden=false;$('dls').style.color='';
  const done=()=>{box.hidden=true;res()};$('dlx').onclick=done;
- $('dl1').onclick=async()=>{const to=setTimeout(()=>{$('dls').textContent='保存の確認が出ないときは、「共有」か「コピー」を使ってください'},6000);
-  try{const d=await claude.use('downloads');if(!d)throw 0;await d.save({filename:o.filename,data});clearTimeout(to);done()}
-  catch(e){clearTimeout(to);if(e&&e.code==='declined')return;$('dls').textContent='保存できませんでした。「共有」か「コピー」を使ってください'}};
+ $('dl1').onclick=async()=>{const to=setTimeout(()=>{$('dls').textContent='保存の確認が出ないときは、下の「コピー」を使ってください'},6000);let err=null,d=null;
+  try{d=typeof claude!=='undefined'?await claude.use('downloads'):null}catch(e){err=e}
+  if(d){try{await d.save({filename:o.filename,data});clearTimeout(to);done();return}catch(e){if(e&&e.code==='declined'){clearTimeout(to);return}err=e}}
+  clearTimeout(to);let ok=false;
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=o.filename;document.body.appendChild(a);a.click();a.remove();ok=true}catch(e){}
+  if(ok){$('dls').textContent=`✅ ブラウザの保存を実行しました。ダウンロードフォルダなどに「${o.filename}」があるか確認してください。保存されていない場合は「コピー」を使ってください`;$('dls').style.color='var(--tx)';return}
+  const why=err?(err.code||err.message||String(err)):'この画面では保存機能を使えません';
+  $('dls').textContent=`保存できませんでした（${why}）。「コピー」でメモなどに貼り付けて保管してください`};
  $('dl2').onclick=async()=>{try{const f=new File([data],o.filename,{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});done()}else throw 0}
   catch(e){if(e&&e.name==='AbortError')return;$('dls').textContent='共有はこの環境では使えません。「コピー」を使ってください'}};
  $('dl3').onclick=async()=>{const t=$('dlt');t.hidden=false;t.value=data;t.focus();t.select();let ok=false;try{await navigator.clipboard.writeText(data);ok=true}catch(e){try{ok=document.execCommand('copy')}catch(x){}}
@@ -89,7 +94,7 @@ const $=id=>document.getElementById(id),frames={};
  $('dt').textContent=`${d.getMonth()+1}月${d.getDate()}日（${'日月火水木金土'[d.getDay()]}）`;
  $('msg').textContent=MSG[(d.getDate()+d.getMonth())%MSG.length]})();
 function route(){const id=location.hash.slice(1),ok=!!DOC[id];
- $('home').hidden=ok;$('view').hidden=!ok;document.body.classList.toggle('app',ok);
+ $('home').hidden=ok;$('view').hidden=!ok;document.body.classList.toggle('inapp',ok);
  if(!ok){scrollTo(0,0);return}
  $('vt').textContent=NAME[id];$('orig').hidden=!URLS[id];if(URLS[id])$('orig').href=URLS[id];document.querySelectorAll('.sw a').forEach(a=>a.classList.toggle('on',a.dataset.k===id));
  if(!frames[id]){const f=document.createElement('iframe');f.title=NAME[id];

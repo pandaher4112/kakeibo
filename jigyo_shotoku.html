@@ -59,6 +59,8 @@ tr.on{background:var(--pl)}
 .ma{display:flex;gap:10px}
 .toast{position:fixed;top:80px;left:50%;transform:translateX(-50%);background:rgba(17,24,39,.9);color:#fff;padding:8px 16px;border-radius:999px;font-size:13px;opacity:0;transition:.3s;z-index:300;pointer-events:none}
 .toast.show{opacity:1}
+#v_tx .tax-table-scroll{overflow-x:auto;max-width:100%;-webkit-overflow-scrolling:touch}
+#v_tx .tax-table-scroll th{position:static;top:auto;z-index:auto}
 </style></head>
 <body>
 <header>
@@ -119,7 +121,7 @@ function calcTax(x){
  const inc=x.sales+x.pen+x.byt-x.exp-p.ao-Math.min(x.byt,p.bd)-pd;
  const ti=T(Math.max(0,inc-(p.bs+p.fy+p.ls+p.bp+x.she))),tj=T(Math.max(0,inc-(p.bj+p.fj+p.lj+x.she)));
  let t=0,lo=0;for(const [hi,r] of BR){if(ti>lo)t+=(Math.min(ti,hi)-lo)*r;lo=hi}
- t=T(t);return{inc:T(inc),pd:T(pd),ti,tj,it:UP(t+T(t*.021)),rt:UP(Math.max(0,Math.ceil(tj*.1)+6000-(p.fn?p.fn-2000:0)))};
+ t=T(t);return{inc:T(inc),pen:T(x.pen),penNet:T(x.pen-pd),pd:T(pd),ti,tj,it:UP(t+T(t*.021)),rt:UP(Math.max(0,Math.ceil(tj*.1)+6000-(p.fn?p.fn-2000:0)))};
 }
 function taxPass(){
  TX={};const A={};
@@ -211,13 +213,13 @@ function go(i){cur=i;$('ym').value=i;render();if($('v_ls').style.display!='none'
 function mv(d){if(cur+d>=0&&cur+d<M.length)go(cur+d)}
 function tab(t){['in','ls','tx','ln'].forEach(v=>{$('v_'+v).style.display=v==t?'':'none';$('t_'+v).classList.toggle('on',v==t)});setHH();if(t=='ls'){renderList();const x=document.querySelector('tr.on');x&&x.scrollIntoView({block:'center'})}else{if(t=='tx')renderTx();if(t=='ln')renderLn();scrollTo(0,0)}}
 let txY=2026;
-const TL={bs:'基礎控除（所得税）',bj:'基礎控除（住民税）',fy:'扶養控除（所得税）',fj:'扶養控除（住民税）',ls:'生命保険料控除（所得税）',lj:'生命保険料控除（住民税）',bp:'基礎特別控除',ao:'青色申告特別控除',bd:'バイト給与所得控除（上限）',pd:'年金控除額（0＝自動計算）',dep:'減価償却費',fn:'ふるさと納税額'};
+const TL={bs:'基礎控除（所得税）',bj:'基礎控除（住民税）',fy:'扶養控除（所得税）',fj:'扶養控除（住民税）',ls:'生命保険料控除（所得税）',lj:'生命保険料控除（住民税）',bp:'基礎特別控除',ao:'青色申告特別控除',bd:'バイト給与所得控除（上限）',pd:'年金等控除額（概算・0＝自動計算）',dep:'減価償却費',fn:'ふるさと納税額'};
 function setTx(k,v){TS[k]=v||(k=='from'?'2026-01':v);save();refresh()}
 function setTp(k,v){(TS.y[txY]||(TS.y[txY]={}))[k]=parseFloat(v)||0;save();refresh()}
 function renderTx(){
  const p=PRM(txY),o=TS.y[txY]||{};
  $('v_tx').innerHTML=`<div class="card"><label class="pr" style="margin:0;font-weight:700;color:var(--tx)"><input type="checkbox" ${TS.on?'checked':''} onchange="setTx('on',this.checked)">所得税・住民税を自動計算してAA・AB列に反映</label><div class="sb" style="margin:6px 0 10px">年額÷12の月割で反映します。反映開始月以降は、AA・ABの手入力値は使われません。</div><div class="row" style="padding:0"><div class="nm">反映開始月</div><input type="month" value="${TS.from}" onchange="setTx('from',this.value)" style="height:38px;border:1px solid #d1d5db;border-radius:8px;padding:0 8px;font-size:16px"></div></div>
-<div class="sec" style="overflow:visible"><div class="sh" style="border-radius:14px 14px 0 0">年別の税額（円）／行タップで下の設定を切替</div><table><thead><tr><th>年</th><th>事業所得</th><th>年金控除</th><th>所得税</th><th>住民税*</th></tr></thead><tbody>${Object.keys(TX).map(y=>{return`<tr class="${y==txY?'on':''}" onclick="txY=${y};renderTx()"><td>${y}</td><td>${nf(TX[y].inc)}</td><td>${nf(TX[y].pd)}</td><td>${nf(TX[y].it)}</td><td>${nf(TX[y].rt)}</td></tr>`}).join('')}</tbody></table><div class="sb" style="padding:8px 14px">*住民税は、その年の所得で計算した金額です（翌年の支払いに備えた引き当て）。</div></div>
+<div class="sec" style="overflow:visible"><div class="sh" style="border-radius:14px 14px 0 0">年別の税額（円）／行タップで下の設定を切替</div><div class="tax-table-scroll"><table style="min-width:680px"><thead><tr><th>年</th><th>合算所得<br>（概算）</th><th>年金等<br>収入額</th><th>年金等<br>控除額</th><th>控除後<br>所得額</th><th>所得税</th><th>住民税*</th></tr></thead><tbody>${Object.keys(TX).sort((a,b)=>Number(a)-Number(b)).map(y=>{return`<tr class="${y==txY?'on':''}" onclick="txY=${y};renderTx()"><td>${y}</td><td>${nf(TX[y].inc)}</td><td>${nf(TX[y].pen)}</td><td>${nf(TX[y].pd)}</td><td style="font-weight:700;color:var(--p)">${nf(TX[y].penNet)}</td><td>${nf(TX[y].it)}</td><td>${nf(TX[y].rt)}</td></tr>`}).join('')}</tbody></table></div><div class="sb" style="padding:8px 14px">控除後所得額＝年金等収入額－年金等控除額。年金等収入額には基礎・厚生・企業・個人年金、退職金、配偶者欄の金額を含みます。現行のアプリ内計算式による概算であり、税法上の所得区分・控除額とは異なる場合があります。<br>*住民税は、その年の所得で計算した金額です（翌年の支払いに備えた引き当て）。</div></div>
 <div class="sec"><div class="sh">⚙ ${txY}年の設定（変更は以降の年にも引き継ぎ）</div>${Object.keys(TL).map(k=>`<div class="row"><div class="nm">${TL[k]}</div><input type="text" inputmode="decimal" class="n ${k in o?'ov':''}" value="${cm(p[k])}" onchange="setTp('${k}',this.value)"></div>`).join('')}</div>`}
 function renderList(){
  $('v_ls').innerHTML='<table><thead><tr><th>年月</th><th>収入計</th><th>経費</th><th>税・社保</th><th>残金</th><th>生活残</th></tr></thead><tbody>'+M.map(([y,a],i)=>{const r=R[i];return`<tr class="${i==cur?'on':''}" onclick="go(${i});tab('in')"><td>${y.slice(2).replace('-','/')}<small>${a}歳</small></td><td>${nf(r.L)}</td><td>${nf(r.EXP)}</td><td>${nf(r.TAX+r.INS)}</td><td class="${r.AM<0?'neg':''}">${nf(r.AM)}</td><td class="${r.BL<0?'neg':''}">${nf(r.BL)}</td></tr>`}).join('')+'</tbody></table>';

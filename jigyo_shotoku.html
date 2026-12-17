@@ -61,6 +61,13 @@ tr.on{background:var(--pl)}
 .toast.show{opacity:1}
 #v_tx .tax-table-scroll{overflow-x:auto;max-width:100%;-webkit-overflow-scrolling:touch}
 #v_tx .tax-table-scroll th{position:static;top:auto;z-index:auto}
+#v_ln .loan-scroll{overflow-x:auto;max-width:100%;-webkit-overflow-scrolling:touch}
+#v_ln .loan-table{width:max-content;min-width:100%;border-collapse:separate;border-spacing:0;white-space:nowrap}
+#v_ln .loan-table th{position:static;top:auto;z-index:auto}
+#v_ln .loan-table th:first-child,#v_ln .loan-table td:first-child{position:sticky;left:0;z-index:2;background:#fff;box-shadow:2px 0 3px #0001}
+#v_ln .loan-table th:first-child{background:#f9fafb;z-index:3}
+#v_ln .loan-table input[type=text]{width:110px}#v_ln .loan-table td:first-child input{width:145px;text-align:left}
+#v_ln .loan-table input[type=month]{width:145px}
 </style></head>
 <body>
 <header>
@@ -209,7 +216,7 @@ function put(k,v,only){
 }
 const setF=(k,v)=>put(k,v,!$('prop').checked);
 function revert(k){delete(O[cur]||{})[k];save();refresh()}
-function go(i){cur=i;$('ym').value=i;render();if($('v_ls').style.display!='none')renderList()}
+function go(i){cur=i;$('ym').value=i;render();if($('v_ls').style.display!='none')renderList();if($('v_ln').style.display!='none')renderLn()}
 function mv(d){if(cur+d>=0&&cur+d<M.length)go(cur+d)}
 function tab(t){['in','ls','tx','ln'].forEach(v=>{$('v_'+v).style.display=v==t?'':'none';$('t_'+v).classList.toggle('on',v==t)});setHH();if(t=='ls'){renderList();const x=document.querySelector('tr.on');x&&x.scrollIntoView({block:'center'})}else{if(t=='tx')renderTx();if(t=='ln')renderLn();scrollTo(0,0)}}
 let txY=2026;
@@ -236,7 +243,7 @@ function setHl(v){TS.hl=v;save();refresh()}
 function renderLn(){
  const ym=M[cur][0],r=R[cur],hide=TS.hl!==false,nh=hide?LN.filter(l=>loanOf(l,ym).st=='支払い終了').length:0;
  $('v_ln').innerHTML=`<div class="card"><div class="sm"><span class="sl">${ym.replace('-','年')}月時点のローン残高</span><span class="sv">${fmt(r.LB)}</span></div><div class="grid" style="grid-template-columns:1fr 1fr"><div class="gi"><div class="gt">当月の返済額</div><div class="gn">${fmt(r.AS)}</div></div><div class="gi"><div class="gt">支払中の件数</div><div class="gn">${LN.filter(l=>loanOf(l,ym).act).length}件</div></div></div><div class="sb" style="margin-top:8px">残高＝月額×残り回数（当月の支払い後）。月は上部で切り替えられます。</div><label class="pr"><input type="checkbox" ${hide?'checked':''} onchange="setHl(this.checked)">終了したローンを非表示${nh?`（${nh}件を非表示中）`:''}</label></div>`
- +LN.map((l,k)=>{const x=loanOf(l,ym);if(hide&&x.st=='支払い終了')return'';return`<div class="sec"><div class="row"><input type="text" style="width:100%" value="${esc(l.n)}" onchange="setLn(${k},'n',this.value)"><button class="rv" onclick="delLn(${k})">🗑</button></div><div class="row"><div class="nm">月額</div><input type="text" inputmode="decimal" class="n" value="${cm(l.a)}" onchange="setLn(${k},'a',this.value)"></div><div class="row"><div class="nm">開始月</div><input type="month" value="${l.s}" onchange="setLn(${k},'s',this.value)"></div><div class="row"><div class="nm">最終支払月</div><input type="month" value="${l.e}" onchange="setLn(${k},'e',this.value)"></div><div class="row"><div class="info"><div class="nm">残高</div><div class="sb">${x.st}</div></div><div class="cv">${fmt(x.bal)}</div></div></div>`}).join('')
+ +`<div class="sec"><div class="sh">ローン一覧（横スクロールで詳細を確認）</div><div class="loan-scroll"><table class="loan-table"><thead><tr><th>ローン名</th><th>月額（円）</th><th>開始月</th><th>最終支払月</th><th>残り回数</th><th>残高</th><th>状態</th><th>削除</th></tr></thead><tbody>${LN.map((l,k)=>{const x=loanOf(l,ym);if(hide&&x.st=='支払い終了')return '';return `<tr><td><input aria-label="ローン名" type="text" value="${esc(l.n)}" onchange="setLn(${k},'n',this.value)"></td><td><input aria-label="月額" type="text" inputmode="decimal" class="n" value="${cm(l.a)}" onchange="setLn(${k},'a',this.value)"></td><td><input aria-label="開始月" type="month" value="${esc(l.s)}" onchange="setLn(${k},'s',this.value)"></td><td><input aria-label="最終支払月" type="month" value="${esc(l.e)}" onchange="setLn(${k},'e',this.value)"></td><td>${l.e?x.n+'回':'―'}</td><td class="cv">${fmt(x.bal)}</td><td>${x.st}</td><td><button class="rv" aria-label="削除" onclick="delLn(${k})">🗑</button></td></tr>`}).join('')}</tbody></table></div></div>`
  +`<div style="padding:0 12px 12px"><button class="btn bs" style="width:100%" onclick="addLn()">＋ ローンを追加</button></div>`;
 }
 function exportBackup(){

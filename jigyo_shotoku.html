@@ -68,6 +68,19 @@ tr.on{background:var(--pl)}
 #v_ln .loan-table th:first-child{background:#f9fafb;z-index:3}
 #v_ln .loan-table input[type=text]{width:110px}#v_ln .loan-table td:first-child input{width:145px;text-align:left}
 #v_ln .loan-table input[type=month]{width:145px}
+#v_ls td{line-height:1.2;vertical-align:middle}
+#v_ls td small{line-height:1.2;margin:0;padding:0;font-size:10px;white-space:nowrap}
+/* Custom income */
+.xi-row .info{overflow-wrap:anywhere}.xi-row .cv{white-space:nowrap}
+.xi-add{padding:8px 14px;border-bottom:1px solid var(--bd)}
+.xi-add .add{height:34px;width:100%}
+#xim .ms{max-height:90vh;overflow:auto}
+#xim .xi-field{display:block;margin-top:12px;font-size:13px;font-weight:600}
+#xim .xi-field input{width:100%;height:40px;margin:5px 0 0;font-size:16px}
+#xi_name{text-align:left}
+#xim .xi-check{display:flex;align-items:center;gap:8px;margin:14px 0;font-size:14px}
+#xim .xi-check input{width:18px;height:18px;margin:0;flex:none}
+#xi_del{color:var(--rd);background:#fff;border:1px solid #fecaca}
 </style></head>
 <body>
 <header>
@@ -97,6 +110,14 @@ tr.on{background:var(--pl)}
  <button class="btn bc" onclick="exportCSV()">CSV出力</button>
  <button class="btn bb" onclick="$('bm').classList.add('open')">バックアップ</button>
 </div>
+<div class="mb" id="xim" onclick="closeXI()"><div class="ms" onclick="event.stopPropagation()">
+ <b id="xi_title">収入を追加</b><div class="sb" id="xi_month"></div>
+ <label class="xi-field">項目名<input id="xi_name" type="text" maxlength="80" placeholder="例：その他収入" autocomplete="off"></label>
+ <label class="xi-field">金額（円）<input id="xi_amount" type="text" inputmode="decimal" class="n" placeholder="0"></label>
+ <label class="xi-check"><input id="xi_carry" type="checkbox" checked>この月から翌月以降も引き継ぐ</label>
+ <div class="sb" style="margin-bottom:12px">チェックなしの場合は、この月だけ反映します。既に設定済みの後の月の変更は保持します。追加収入は税額の自動計算には含めません。</div>
+ <div class="ma"><button class="btn br" onclick="closeXI()">キャンセル</button><button id="xi_del" class="btn" onclick="deleteXI()" style="display:none">削除</button><button class="btn bs" onclick="commitXI()">保存</button></div>
+ </div></div>
 <div class="mb" id="am" onclick="closeAdd()"><div class="ms" onclick="event.stopPropagation()">
  <b id="at"></b><div class="sb" id="ad"></div>
  <input type="text" id="ai" class="n" inputmode="decimal" placeholder="追加する金額">
@@ -140,7 +161,28 @@ function taxPass(){
  if(TS.on)M.forEach(([ym],i)=>{const y=+ym.slice(0,4);if(ym>=TS.from&&ym>='2026-01'&&TX[y]){E[i].AA=T(TX[y].it/12);E[i].AB=T(TX[y].rt/12)}});
 }
 const P0={d1:0.144,bq:70608,br:142743},BND={'2026-12':.24,'2027-12':.192,'2028-12':.144,'2029-12':.096,'2030-12':.048,'2031-12':0};
-let P={...P0},O=JSON.parse(JSON.stringify(OV)),E=[],R=[];
+let P={...P0},O=JSON.parse(JSON.stringify(OV)),E=[],R=[],XI=[];
+ // Each item stores month-specific settings. Carrying settings persist until the
+ // next carrying setting; single-month changes never rewrite other months.
+function xiAt(item,i){
+ if(!item||!item.m)return null;
+ if(Object.prototype.hasOwnProperty.call(item.m,i)){const v=item.m[i];return v.active?v:null}
+ for(let j=i-1;j>=0;j--){const v=item.m[j];if(v&&v.carry)return v.active?v:null}
+ return null;
+}
+function xiTotal(i){return XI.reduce((sum,item)=>{const v=xiAt(item,i);return sum+(v?v.a:0)},0)}
+function cleanXI(data){
+ if(!Array.isArray(data))return [];
+ return data.filter(item=>item&&item.m&&typeof item.m==='object').map(item=>{
+  const m={};
+  for(const [k,v] of Object.entries(item.m)){
+   const i=Number(k);if(!Number.isInteger(i)||i<0||i>=M.length||!v||typeof v!=='object')continue;
+   const a=Number(v.a);if(!Number.isFinite(a))continue;
+   m[i]={n:String(v.n??'').slice(0,80),a,carry:!!v.carry,active:v.active!==false};
+  }
+  return {m};
+ });
+}
 function calcAll(){
  E=[];R=[];
  M.forEach((m,i)=>{const ym=m[0],o=O[i]||{},p=E[i-1]||{},e={};
@@ -152,14 +194,14 @@ function calcAll(){
  taxPass();
  M.forEach(([ym,ag],i)=>{
   const e=E[i],r=R[i],pen=e.D+e.E+e.F+e.G+e.H+e.I;
-  r.L=T(e.C+e.PT+pen);
+  r.XI=xiTotal(i);r.L=T(e.C+e.PT+pen+r.XI);
   r.S=T(e.AV*20/30*8/24);r.W=T(e.AW*8/24*20/30+e.WA);
   r.EXP=T(e.O+e.P+e.Q+e.R+r.S+e.T+e.U+e.V+r.W+e.X+e.Y+e.Z);
   r.TAX=T(e.AA+e.AB+e.AC+e.AD+e.AE);
   r.INS=T(e.AF+e.AG+e.AH+e.AI+e.AJ+e.AK);
   r.AM=T(r.L-r.EXP-r.TAX-r.INS);
   r.BJ=T(e.AV+e.AW+e.AY+e.AZ+e.BA+e.BB+e.BC+e.BD+e.BE+e.BF+e.BG+e.BH+e.BI-r.W-r.S);
-  r.AT=T((ym<'2026-01'?e.N:r.AM)-r.AS-e.AV-e.AW+r.S+r.W);
+  r.AT=T((ym<'2026-01'?e.N+r.XI:r.AM)-r.AS-e.AV-e.AW+r.S+r.W);
   r.BL=T(r.AT-r.BJ);
  });
 }
@@ -171,13 +213,14 @@ const SEC=[['⚡ 出先入力（＋加算は当月のみ）','P Q O R','',1],['�
 const NOTE={PT:'事業収入(C)とは別枠。税額計算では給与として扱います',N:'※残金(AM)の計算には含まれません',WA:'単発の加算（例: 端末代）'};
 let cur=0,addK=null;
 const fmt=x=>{x=Math.round(x)||0;return(x<0?'-':'')+'¥'+Math.abs(x).toLocaleString()},nf=x=>(Math.round(x)||0).toLocaleString();
+const round10=v=>Math.sign(v)*Math.round(Math.abs(v)/10)*10, cm10=v=>round10(v).toLocaleString('en-US');
 const cm=v=>(+v).toLocaleString('en-US',{maximumFractionDigits:2}),isN=t=>t.classList&&t.classList.contains('n');
 document.addEventListener('change',e=>{if(isN(e.target))e.target.value=e.target.value.replace(/,/g,'')},true);
-document.addEventListener('focusin',e=>{if(isN(e.target))e.target.value=e.target.value.replace(/,/g,'')});
-document.addEventListener('focusout',e=>{const t=e.target;if(isN(t)){const v=parseFloat(t.value.replace(/,/g,''));t.value=isNaN(v)?'':cm(v)}});
-function save(){try{localStorage.setItem(KEY,JSON.stringify(O));localStorage.setItem(KEY+'p',JSON.stringify(P));localStorage.setItem(KEY+'t',JSON.stringify(TS));localStorage.setItem(KEY+'l',JSON.stringify(LN))}catch(e){}}
+document.addEventListener('focusin',e=>{if(isN(e.target)){const t=e.target,k=t.id.slice(2);t.value=t.id.startsWith('f_')&&INP.includes(k)&&Kd[k]!='t'?String(E[cur][k]):t.dataset.pensionKey?String(P[t.dataset.pensionKey]):t.value.replace(/,/g,'')}});
+document.addEventListener('focusout',e=>{const t=e.target;if(isN(t)){const v=parseFloat(t.value.replace(/,/g,''));t.value=isNaN(v)?'':((t.id.startsWith('f_')||t.dataset.pensionKey)?cm10(v):cm(v))}});
+function save(){try{localStorage.setItem(KEY,JSON.stringify(O));localStorage.setItem(KEY+'p',JSON.stringify(P));localStorage.setItem(KEY+'t',JSON.stringify(TS));localStorage.setItem(KEY+'l',JSON.stringify(LN));localStorage.setItem(KEY+'x',JSON.stringify(XI))}catch(e){}}
 function setP(k,v){P[k]=parseFloat(v)||0;save();refresh()}
-const PS=()=>`<div class="sec"><div class="sh">⚙ 年金設定（シートの D1・BQ3・BR3）</div><div class="row"><div class="info"><div class="nm">受給開始（繰上げ）<i>D1</i></div><div class="sb">2026年12月以降の基礎年金・厚生年金に反映</div></div><select style="flex:none;width:170px;font-size:14px" onchange="setP('d1',this.value)">${[[.24,'60歳から（24.0%減）'],[.192,'61歳から（19.2%減）'],[.144,'62歳から（14.4%減）'],[.096,'63歳から（9.6%減）'],[.048,'64歳から（4.8%減）'],[0,'65歳から（減額なし）']].map(([v,t])=>`<option value="${v}" ${Math.abs(v-P.d1)<1e-9?'selected':''}>${t}</option>`).join('')}</select></div>`+[['bq','基礎年金 満額（月）','BQ3'],['br','厚生年金（月・減額前）','BR3']].map(([k,t,c])=>`<div class="row"><div class="nm">${t}<i>${c}</i></div><input type="text" inputmode="decimal" class="n" value="${cm(P[k])}" onchange="setP('${k}',this.value)"></div>`).join('')+'</div>';
+const PS=()=>`<div class="sec"><div class="sh">⚙ 年金設定（シートの D1・BQ3・BR3）</div><div class="row"><div class="info"><div class="nm">受給開始（繰上げ）<i>D1</i></div><div class="sb">2026年12月以降の基礎年金・厚生年金に反映</div></div><select style="flex:none;width:170px;font-size:14px" onchange="setP('d1',this.value)">${[[.24,'60歳から（24.0%減）'],[.192,'61歳から（19.2%減）'],[.144,'62歳から（14.4%減）'],[.096,'63歳から（9.6%減）'],[.048,'64歳から（4.8%減）'],[0,'65歳から（減額なし）']].map(([v,t])=>`<option value="${v}" ${Math.abs(v-P.d1)<1e-9?'selected':''}>${t}</option>`).join('')}</select></div>`+[['bq','基礎年金 満額（月）','BQ3'],['br','厚生年金（月・減額前）','BR3']].map(([k,t,c])=>`<div class="row"><div class="nm">${t}<i>${c}</i></div><input type="text" inputmode="decimal" class="n" data-pension-key="${k}" value="${cm10(P[k])}" onchange="setP('${k}',this.value)"></div>`).join('')+'</div>';
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),1800)}
 const row=(k,q)=>{const t=Kd[k]=='t'?'text':'number';return`<div class="row"><div class="info"><div class="nm">${Lb[k]}<i>${k}</i></div>${NOTE[k]?`<div class="sb">${NOTE[k]}</div>`:''}<div class="sb" id="s_${k}"></div></div><div class="ig">${q?`<button class="add" onclick="openAdd('${k}')">＋加算</button>`:''}<button class="rv" id="r_${k}" title="前月の値に戻す" onclick="revert('${k}')">↩</button><input id="f_${k}" type="text" inputmode="decimal" class="n" onchange="setF('${k}',this.value)"></div></div>`};
 function init(){
@@ -185,8 +228,9 @@ function init(){
  try{const q=JSON.parse(localStorage.getItem(KEY+'p'));if(q)P={...P0,...q}}catch(e){}
  try{const q=JSON.parse(localStorage.getItem(KEY+'t'));if(q)TS={...TS,...q}}catch(e){}
  try{const q=JSON.parse(localStorage.getItem(KEY+'l'));if(Array.isArray(q))LN=q}catch(e){}
+ try{XI=cleanXI(JSON.parse(localStorage.getItem(KEY+'x')))}catch(e){XI=[]}
  $('ym').innerHTML=M.map(([y,a],i)=>`<option value="${i}">${y.replace('-','年')}月（${a}歳）</option>`).join('');
- $('main').innerHTML=PS()+SEC.map(([t,inp,cal,q])=>`<div class="sec"><div class="sh">${t}</div>`+inp.split(' ').filter(Boolean).map(k=>row(k,q)).join('')+cal.split(' ').filter(Boolean).map(k=>`<div class="row"><div class="nm">${Lb[k]}<i>${k}</i></div><div class="cv" data-c="${k}"></div></div>`).join('')+'</div>').join('');
+ $('main').innerHTML=PS()+SEC.map(([t,inp,cal,q])=>`<div class="sec"><div class="sh">${t}</div>`+inp.split(' ').filter(Boolean).map(k=>row(k,q)).join('')+(cal==='L'?'<div id="xi_rows"></div><div class="xi-add"><button class="add" onclick="openXI()">＋ 収入を追加</button></div>':'')+cal.split(' ').filter(Boolean).map(k=>`<div class="row"><div class="nm">${Lb[k]}<i>${k}</i></div><div class="cv" data-c="${k}"></div></div>`).join('')+'</div>').join('');
  const d=new Date(),ty=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'),i=M.findIndex(m=>m[0]>=ty);
  cur=i<0?M.length-1:i;$('ym').value=cur;
  setHH();
@@ -195,14 +239,66 @@ function init(){
 function refresh(){calcAll();render();if($('v_ls').style.display!='none')renderList();if($('v_tx').style.display!='none')renderTx();if($('v_ln').style.display!='none')renderLn()}
 function render(){
  const e=E[cur],r=R[cur],o=O[cur]||{};
+ document.querySelectorAll('[data-pension-key]').forEach(el=>el.value=cm10(P[el.dataset.pensionKey]));
  $('age').textContent=M[cur][1]+'歳';
  INP.forEach(k=>{const el=$('f_'+k);if(!el)return;
-  el.value=Kd[k]=='t'?e[k]:cm(e[k]);el.classList.toggle('ov',k in o);
+  el.value=Kd[k]=='t'?e[k]:cm10(e[k]);el.classList.toggle('ov',k in o);
   $('r_'+k).style.display=Kd[k]=='i'&&k in o?'':'none';
   $('s_'+k).textContent=Kd[k]=='i'?(k in o?'この月で個別設定':'前月から継承'):'';
   if(k=='D'||k=='E'){const a=M[cur][0]>='2026-12';el.disabled=a;if(a){el.classList.remove('ov');$('r_'+k).style.display='none';$('s_'+k).textContent='年金設定(D1)から自動計算'}}
   if(k=='AA'||k=='AB'){const a=TS.on&&M[cur][0]>=TS.from&&M[cur][0]>='2026-01';el.disabled=a;if(a){el.classList.remove('ov');$('r_'+k).style.display='none';$('s_'+k).textContent='税額タブの自動計算'}}});
- document.querySelectorAll('[data-c]').forEach(el=>{const v=r[el.dataset.c];el.textContent=fmt(v);el.classList.toggle('neg',v<0)});
+ renderXI();
+ document.querySelectorAll('[data-c]').forEach(el=>{const v=r[el.dataset.c];el.textContent=fmt(round10(v));el.classList.toggle('neg',v<0)});
+}
+let xiEdit=null,xiMonth=0;
+function renderXI(){
+ const el=$('xi_rows');if(!el)return;
+ el.innerHTML=XI.map((item,k)=>{
+  const v=xiAt(item,cur);if(!v)return '';
+  return `<div class="row xi-row"><div class="info"><div class="nm">${esc(v.n)}</div><div class="sb">${v.carry?(item.m[cur]?'翌月以降も継承':'前月から継承'):'当月のみ'}</div></div><div class="ig"><span class="cv ${v.a<0?'neg':''}">${fmt(round10(v.a))}</span><button class="rv" onclick="openXI(${k})" aria-label="収入を編集">編集</button></div></div>`;
+ }).join('');
+}
+function openXI(k=null){
+ const v=k===null?null:xiAt(XI[k],cur);
+ if(k!==null&&!v)return;
+ xiEdit=k;xiMonth=cur;
+ $('xi_title').textContent=v?'収入を編集':'収入を追加';
+ $('xi_month').textContent=M[cur][0].replace('-','年')+'月';
+ $('xi_name').value=v?v.n:'';
+ $('xi_amount').value=v?cm(v.a):'';
+ $('xi_carry').checked=v?v.carry:true;
+ $('xi_del').style.display=v?'':'none';
+ $('xim').classList.add('open');
+}
+function closeXI(){$('xim').classList.remove('open')}
+function writeXI(item,i,value){
+ const old=item.m[i];
+ // A current-month-only edit must not erase a recurring setting that began here.
+ if(!value.carry&&old&&old.carry){
+  for(let j=i+1;j<M.length;j++){
+   if(item.m[j]){if(item.m[j].carry)break;continue}
+   item.m[j]={...old};break;
+  }
+ }
+ item.m[i]=value;
+}
+function commitXI(){
+ const n=$('xi_name').value.trim(),raw=$('xi_amount').value.replace(/[,，\s]/g,'');
+ const a=Number(raw);
+ if(!n){alert('項目名を入力してください。');return}
+ if(!raw||!Number.isFinite(a)||!Number.isSafeInteger(Math.round(a))){alert('金額を正しく入力してください。');return}
+ const item=xiEdit===null?{m:{}}:XI[xiEdit];
+ if(!item)return;
+ writeXI(item,xiMonth,{n,a:round10(a),carry:$('xi_carry').checked,active:true});
+ if(xiEdit===null)XI.push(item);
+ closeXI();save();refresh();toast('収入を保存しました');
+}
+function deleteXI(){
+ const item=XI[xiEdit];if(!item)return;
+ const carry=$('xi_carry').checked;
+ if(!confirm(carry?'この月以降の収入を削除しますか？（後の月の個別設定は保持）':'この月の収入だけ削除しますか？'))return;
+ writeXI(item,xiMonth,{n:'',a:0,carry,active:false});
+ closeXI();save();refresh();toast('収入を削除しました');
 }
 function put(k,v,only){
  const i=cur,o=O[i]||(O[i]={}),t=Kd[k];
@@ -229,12 +325,13 @@ function renderTx(){
 <div class="sec" style="overflow:visible"><div class="sh" style="border-radius:14px 14px 0 0">年別の税額（円）／行タップで下の設定を切替</div><div class="tax-table-scroll"><table style="min-width:680px"><thead><tr><th>年</th><th>合算所得<br>（概算）</th><th>年金等<br>収入額</th><th>年金等<br>控除額</th><th>控除後<br>所得額</th><th>所得税</th><th>住民税*</th></tr></thead><tbody>${Object.keys(TX).sort((a,b)=>Number(a)-Number(b)).map(y=>{return`<tr class="${y==txY?'on':''}" onclick="txY=${y};renderTx()"><td>${y}</td><td>${nf(TX[y].inc)}</td><td>${nf(TX[y].pen)}</td><td>${nf(TX[y].pd)}</td><td style="font-weight:700;color:var(--p)">${nf(TX[y].penNet)}</td><td>${nf(TX[y].it)}</td><td>${nf(TX[y].rt)}</td></tr>`}).join('')}</tbody></table></div><div class="sb" style="padding:8px 14px">控除後所得額＝年金等収入額－年金等控除額。年金等収入額には基礎・厚生・企業・個人年金、退職金、配偶者欄の金額を含みます。現行のアプリ内計算式による概算であり、税法上の所得区分・控除額とは異なる場合があります。<br>*住民税は、その年の所得で計算した金額です（翌年の支払いに備えた引き当て）。</div></div>
 <div class="sec"><div class="sh">⚙ ${txY}年の設定（変更は以降の年にも引き継ぎ）</div>${Object.keys(TL).map(k=>`<div class="row"><div class="nm">${TL[k]}</div><input type="text" inputmode="decimal" class="n ${k in o?'ov':''}" value="${cm(p[k])}" onchange="setTp('${k}',this.value)"></div>`).join('')}</div>`}
 function renderList(){
- $('v_ls').innerHTML='<table><thead><tr><th>年月</th><th>収入計</th><th>経費</th><th>税・社保</th><th>残金</th><th>生活残</th></tr></thead><tbody>'+M.map(([y,a],i)=>{const r=R[i];return`<tr class="${i==cur?'on':''}" onclick="go(${i});tab('in')"><td>${y.slice(2).replace('-','/')}<small>${a}歳</small></td><td>${nf(r.L)}</td><td>${nf(r.EXP)}</td><td>${nf(r.TAX+r.INS)}</td><td class="${r.AM<0?'neg':''}">${nf(r.AM)}</td><td class="${r.BL<0?'neg':''}">${nf(r.BL)}</td></tr>`}).join('')+'</tbody></table>';
+ let cumulative=0;
+ $('v_ls').innerHTML='<table><thead><tr><th>年月</th><th>収入計</th><th>経費</th><th>税・社保</th><th>残金</th><th>生活残</th></tr></thead><tbody>'+M.map(([y,a],i)=>{const r=R[i];if(a>=60)cumulative+=r.BL;return`<tr class="${i==cur?'on':''}" onclick="go(${i});tab('in')"><td>${y.slice(2).replace('-','/')}<small>${a}歳</small></td><td>${nf(r.L)}</td><td>${nf(r.EXP)}</td><td>${nf(r.TAX+r.INS)}</td><td class="${r.AM<0?'neg':''}">${nf(r.AM)}</td><td class="${r.BL<0?'neg':''}">${nf(r.BL)}${a>=60?`<small class="${cumulative<0?'neg':''}">(${nf(cumulative)})</small>`:''}</td></tr>`}).join('')+'</tbody></table>';
 }
 function openAdd(k){addK=k;$('at').textContent=Lb[k]+' に加算（当月のみ）';$('ad').textContent='現在の金額: '+fmt(E[cur][k]);$('ai').value='';$('am').classList.add('open');setTimeout(()=>$('ai').focus(),100)}
 function closeAdd(){$('am').classList.remove('open')}
 function confirmAdd(){const a=parseFloat($('ai').value.replace(/,/g,''))||0;if(a&&addK){put(addK,E[cur][addK]+a,true);toast('加算しました')}closeAdd()}
-function resetData(){if(confirm('入力した変更をすべて破棄して、Excelシートの初期値に戻しますか？')){try{localStorage.removeItem(KEY);localStorage.removeItem(KEY+'p');localStorage.removeItem(KEY+'t');localStorage.removeItem(KEY+'l')}catch(e){}O=JSON.parse(JSON.stringify(OV));P={...P0};TS={on:false,from:'2026-01',y:{}};LN=JSON.parse(JSON.stringify(LN0));init();toast('初期値に戻しました')}}
+function resetData(){if(confirm('入力した変更をすべて破棄して、Excelシートの初期値に戻しますか？')){try{localStorage.removeItem(KEY);localStorage.removeItem(KEY+'p');localStorage.removeItem(KEY+'t');localStorage.removeItem(KEY+'l');localStorage.removeItem(KEY+'x')}catch(e){}O=JSON.parse(JSON.stringify(OV));P={...P0};TS={on:false,from:'2026-01',y:{}};LN=JSON.parse(JSON.stringify(LN0));XI=[];init();toast('初期値に戻しました')}}
 const esc=t=>String(t).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
 function setLn(k,f,v){LN[k][f]=f=='a'?(parseFloat(v)||0):v;save();refresh()}
 function addLn(){LN.push({n:'新しいローン',a:0,s:M[cur][0],e:''});save();refresh()}
@@ -248,7 +345,7 @@ function renderLn(){
 }
 function exportBackup(){
  const d=new Date(),z=n=>String(n).padStart(2,'0'),a=document.createElement('a');
- a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'jigyo_shotoku',ver:2,saved:d.toISOString(),O,P,TS,LN})],{type:'application/json'}));
+ a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'jigyo_shotoku',ver:3,saved:d.toISOString(),O,P,TS,LN,XI})],{type:'application/json'}));
  a.download=`jigyo_shotoku_backup_${d.getFullYear()}${z(d.getMonth()+1)}${z(d.getDate())}.json`;a.click();toast('バックアップを書き出しました');
 }
 async function importBackup(f){
@@ -256,14 +353,14 @@ async function importBackup(f){
  try{const j=JSON.parse(await f.text());
   if(j.app!='jigyo_shotoku'||!Array.isArray(j.O)||j.O.length!=M.length)throw 0;
   if(!confirm('現在の入力内容を、このバックアップ（'+(j.saved||'').slice(0,10)+'）の内容で置き換えます。よろしいですか？'))return;
-  O=j.O.map(o=>o||{});P={...P0,...j.P};TS={on:false,from:'2026-01',y:{},...j.TS};LN=Array.isArray(j.LN)?j.LN:JSON.parse(JSON.stringify(LN0));save();$('bm').classList.remove('open');init();toast('読み込みました')
+  O=j.O.map(o=>o||{});P={...P0,...j.P};TS={on:false,from:'2026-01',y:{},...j.TS};LN=Array.isArray(j.LN)?j.LN:JSON.parse(JSON.stringify(LN0));XI=cleanXI(j.XI);save();$('bm').classList.remove('open');init();toast('読み込みました')
  }catch(e){alert('このファイルはバックアップとして読み込めませんでした。')}
  finally{$('bf').value=''}
 }
 function exportCSV(){
  const q=s=>'"'+String(s).replace(/"/g,'""')+'"';
- const rows=[['年月','年齢',...COLS.map(c=>`${c[1]}(${c[0]})`)].map(q).join(',')];
- M.forEach(([y,a],i)=>rows.push([y,a,...COLS.map(([k,,t])=>t=='c'?Math.round(R[i][k]*100)/100:t=='t'?q(E[i][k]):E[i][k])].join(',')));
+ const rows=[['年月','年齢',...COLS.map(c=>`${c[1]}(${c[0]})`),'追加収入合計','追加収入内訳'].map(q).join(',')];
+ M.forEach(([y,a],i)=>rows.push([y,a,...COLS.map(([k,,t])=>t=='c'?Math.round(R[i][k]*100)/100:t=='t'?q(E[i][k]):E[i][k]),R[i].XI,q(XI.map(item=>xiAt(item,i)).filter(Boolean).map(v=>v.n+': '+v.a).join(' / '))].join(',')));
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([new Uint8Array([239,187,191]),rows.join('\n')],{type:'text/csv;charset=utf-8'}));a.download='事業所得_全月.csv';a.click();
 }
 init();

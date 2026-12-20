@@ -28,7 +28,7 @@ function groups(items, dy){
 }
 export function extractMufgPages(pages){
   const first=pages[0]||[];
-  if(!first.some(i=>/三菱UFJニコス/.test(compact(i.s)))) throw Error('三菱UFJニコスの対応する明細書を選んでください。画像だけのPDFや他社の形式には未対応です。');
+  if(!first.some(i=>/三菱UFJニコス/.test(compact(i.s)))) throw Error('三菱UFJニコスまたは楽天カードの対応する明細書を選んでください。画像だけのPDFや他社の形式には未対応です。');
   const dueLabel=first.find(i=>compact(i.s)==='お支払日');
   const wa=dueLabel&&compact(join(band(first,dueLabel.y,dueLabel.x+25,305,3))).match(/令和(元|\d+)年(\d+)月(\d+)日/);
   const due=wa&&date(wa[1]==='元'?2019:2018+Number(wa[1]),+wa[2],+wa[3]);
@@ -67,6 +67,65 @@ export function extractMufgPages(pages){
   }
   return {rows,due,billed,sum};
 }
+const rakutenName=s=>compact(s)==='楽天カード株式会社';
+function westernDate(s){
+  const m=compact(s).match(/^(\d{4})[\/.\-年](\d{1,2})[\/.\-月](\d{1,2})日?(?:\([月火水木金土日](?:曜)?\))?$/);
+  return m&&+m[1]>=2000&&+m[1]<=2199?date(+m[1],+m[2],+m[3]):'';
+}
+export function extractRakutenPages(pages){
+  const first=pages[0]||[];
+  if(!first.some(i=>rakutenName(i.s)))throw Error('楽天カードの対応する明細書を選んでください。');
+  const dueLabel=first.find(i=>compact(i.s)==='お支払日');
+  const dueCandidate=dueLabel&&first.filter(i=>i.y<dueLabel.y-3&&i.y>dueLabel.y-35&&i.x>=dueLabel.x-14&&i.x<dueLabel.x+62)
+    .map(i=>westernDate(i.s)).filter(Boolean);
+  const due=dueCandidate&&[...new Set(dueCandidate)].length===1?dueCandidate[0]:'';
+  if(!due)throw Error('楽天カード明細書のお支払日を確認できません。');
+  const billedLabel=first.find(i=>/^\d{4}年\d{1,2}月ご請求金額$/.test(compact(i.s)));
+  const billedCandidates=billedLabel?first.filter(i=>i.y<billedLabel.y-2&&i.y>billedLabel.y-33&&i.x>=billedLabel.x-9&&i.x<billedLabel.x+100&&/円$/.test(compact(i.s)))
+    .map(i=>yen(i.s)).filter(v=>v!==null):[];
+  const billed=billedCandidates.length===1?billedCandidates[0]:null;
+  const pending=pages.some(p=>p.some(i=>/お支払金額確定前|ご請求金額確定前/.test(compact(i.s))));
+  const rows=[],excluded=[];
+  const columnNames=['利用日','利用店名','利用者','支払方法','利用金額','手数料/利息','当月請求額','翌月繰越残高'];
+  for(const p of pages){
+    for(const header of p.filter(i=>compact(i.s)==='利用日')){
+      const heads=columnNames.map(label=>p.find(i=>Math.abs(i.y-header.y)<=3&&compact(i.s)===label));
+      if(heads.some(h=>!h))continue;
+      const [,shop,user,pay,amount,fee,charge,next]=heads.map(h=>h.x);
+      const total=p.find(i=>Math.abs(i.y-header.y)<=3&&compact(i.s)==='支払総額')?.x;
+      if(!total||![shop,user,pay,amount,fee,total,charge,next].every((x,i,a)=>i===0||x>a[i-1]))continue;
+      const stop=p.filter(i=>i.y<header.y-6&&i.x<120&&/^(?:※|リボのお支払予定|お支払予定表|ご請求金額の明細)/.test(compact(i.s))).reduce((y,i)=>Math.max(y,i.y),0);
+      const left=header.x-22, dateRight=shop-9;
+      const members=p.filter(i=>i.x>=left&&i.x<dateRight&&i.y<header.y-6&&i.y>stop+2);
+      for(const g of groups(members,2)){
+        const tok=join(g.a);
+        if(!/^\d{4}[\/.\-年]/.test(compact(tok)))continue;
+        const use=westernDate(tok);
+        if(!use||use>due)throw Error('利用日を確認できない明細があるため、登録できません。');
+        const cl=(a,b)=>join(band(p,g.y,a,b,2.4));
+        const merchant=cl(shop-9,user-5).trim();
+        const who=compact(cl(user-5,pay-5));
+        const method=compact(cl(pay-5,amount-2));
+        const cost=yen(cl(amount-2,fee-2));
+        const surcharge=yen(cl(fee-2,total-2));
+        const monthly=yen(cl(charge-4,next-3));
+        if(!merchant||!who||!method||cost===null)throw Error('日付・店名・利用金額の列を照合できない明細があります。');
+        const reason=!who.includes('*')?'新規利用の印がないため除外':!/^(?:1回払い|一括払い?|一括)$/.test(method)?'リボ・分割など、1回払い以外のため除外':cost<=0||surcharge!==0||monthly!==cost?'返金・調整・手数料などがあるため除外':'';
+        if(reason)excluded.push({date:use,shop:merchant,reason});
+        else rows.push({date:use,shop:merchant,amount:cost});
+      }
+    }
+  }
+  if(!rows.length)throw Error(excluded.length?'登録できる新規の1回払い明細がありません。リボ・分割・返金・繰越分は対象外です。':'楽天カードの利用明細の列を読み取れませんでした。対応する文字付きPDFを選んでください。');
+  if(rows.length+excluded.length>1000)throw Error('明細が多すぎます（上限1,000件）。');
+  const count=new Map();
+  for(const r of rows){
+    const k=JSON.stringify([due,r.date,compact(r.shop),r.amount]), seq=(count.get(k)||0)+1;
+    count.set(k,seq);r.importKey='rakuten:'+k+':'+seq;
+  }
+  return {issuer:'rakuten',cardName:'楽天カード',rows,due,billed,pending,excluded,sum:rows.reduce((a,r)=>a+r.amount,0)};
+}
+
 export async function readMufg(file){
   if(!file||file.size>12*1024*1024||!file.name.toLowerCase().endsWith('.pdf')) throw Error('12MB以下のPDFファイルを選んでください。');
   const data=new Uint8Array(await file.arrayBuffer());
@@ -97,7 +156,7 @@ export async function readMufg(file){
         p.cleanup();
       }
     }
-    return extractMufgPages(pages);
+    return pages[0]?.some(i=>rakutenName(i.s)) ? extractRakutenPages(pages) : extractMufgPages(pages);
   }catch(e){
     if(job.destroyed||e.name==='PasswordException')throw Error('パスワード付きのPDFには対応していません。');
     if(e.name==='InvalidPDFException')throw Error('PDFを開けませんでした。');

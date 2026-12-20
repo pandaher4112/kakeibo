@@ -79,9 +79,23 @@ export async function readMufg(file){
     const pages=[];
     for(let n=1;n<=doc.numPages;n++){
       const p=await doc.getPage(n);
-      const tc=await p.getTextContent();
-      pages.push(tc.items.filter(i=>i.str?.trim()&&i.transform).map(i=>({s:i.str,x:i.transform[4],y:i.transform[5]})));
-      p.cleanup();
+      // Safari may provide getReader() without the ReadableStream async iterator
+      // used by PDF.js getTextContent(). Read the text chunks directly instead.
+      const reader=p.streamTextContent().getReader();
+      const items=[];
+      try{
+        for(;;){
+          const {done,value}=await reader.read();
+          if(done)break;
+          for(const i of value.items){
+            if(i.str?.trim()&&i.transform)items.push({s:i.str,x:i.transform[4],y:i.transform[5]});
+          }
+        }
+        pages.push(items);
+      }finally{
+        reader.releaseLock();
+        p.cleanup();
+      }
     }
     return extractMufgPages(pages);
   }catch(e){

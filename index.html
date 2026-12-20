@@ -52,6 +52,7 @@ textarea{width:100%;height:90px;border-radius:10px;border:1px solid var(--line);
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(90px + env(safe-area-inset-bottom,0px));background:#222;color:#fff;padding:10px 16px;border-radius:20px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:30;font-size:14px}#toast.show{opacity:1}
 .pdf_rows{display:grid;gap:8px}.pdf_row{padding:8px;border:1px solid var(--line);border-radius:10px}.pdf_row small{display:block;color:var(--sub);margin:4px 0}.pdf_row .fl{margin-bottom:0}#pdf_import_panel :disabled{opacity:.5}#pdf_account_label[hidden]{display:none}
 .img_grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}.img_row .fl{margin-bottom:8px}.img_source{margin-bottom:12px}.img_source img{display:block;width:min(100%,400px);height:auto;margin:8px auto;border-radius:8px}.img_source summary{cursor:pointer}#img_add{margin-top:10px}#img_commit:disabled{opacity:.55}
+.csv_group summary{cursor:pointer;font-weight:600;margin-bottom:8px}.csv_group [data-csv-new][hidden]{display:none}#csv_commit:disabled{opacity:.55}
 </style>
 </head>
 <body>
@@ -144,7 +145,7 @@ function home(){
 function list(){
   const t=S.tx.filter(x=>x.m===cur);
   const grp=[['inc','収入'],['exp','支出'],['xfer','口座振替']];
-  let h=monthNav()+'<button class="btn" id="open_pdf">カード明細PDFを取り込む</button><button class="btn" id="open_img">カード明細画像を取り込む</button>'+(flt?`<div class="card"><div class="row" style="border:0;padding:0"><span>絞り込み：<b>${flt==='inc'?'収入':'支出'}</b></span><button class="addi" id="fclr" style="padding:8px 14px">解除</button></div></div>`:'');
+  let h=monthNav()+'<button class="btn" id="open_pdf">カード明細PDFを取り込む</button><button class="btn" id="open_img">カード明細画像を取り込む</button><button class="btn" id="open_csv">PayPayのCSVを取り込む</button>'+(flt?`<div class="card"><div class="row" style="border:0;padding:0"><span>絞り込み：<b>${flt==='inc'?'収入':'支出'}</b></span><button class="addi" id="fclr" style="padding:8px 14px">解除</button></div></div>`:'');
   if(!t.length){
     const pv=mf(mi(cur)-1);
     h+=`<div class="card"><p class="note">この月の記録はまだありません。</p>${S.tx.some(x=>x.m===pv)?`<button class="btn" id="cp">${ml(pv)}の内容をコピー</button>`:''}</div>`;
@@ -176,7 +177,7 @@ function settings(){
   
   <label class="fl">開始月<input type="month" id="s_start" value="${S.start}"></label>
   <button class="btn" id="s_save">設定を保存</button><button class="btn" id="shift">明細を開始月に合わせてずらす</button><p class="note">いちばん古い明細の月が開始月になるよう、すべての明細の月をまとめて移動します（ローンの開始月は変わりません）。先に開始月を保存してから押してください。</p></div>
-  <div class="card"><h4>カード明細の取り込み</h4><button class="btn" id="open_pdf">カード明細PDFを取り込む</button><button class="btn" id="open_img">カード明細画像を取り込む</button></div>
+  <div class="card"><h4>カード明細の取り込み</h4><button class="btn" id="open_pdf">カード明細PDFを取り込む</button><button class="btn" id="open_img">カード明細画像を取り込む</button><button class="btn" id="open_csv">PayPayのCSVを取り込む</button></div>
   <div class="card"><h4>バックアップ</h4><p class="note">データはこの端末のSafariに保存されます。機種変更や履歴削除に備え、定期的に「ファイルに保存」で「ファイル」アプリ等に保管してください。</p>
   <button class="btn" id="bk_save">ファイルに保存</button><label class="btn" style="text-align:center">ファイルから読み込む<input type="file" id="bk_file" accept=".json,application/json" hidden></label><p class="note">下の欄は、コピー・貼り付けでの保存と復元に使います。</p><textarea id="bk"></textarea><div class="btns"><button id="bk_copy">コピー</button><button id="bk_load" class="pri">貼り付けて復元</button></div>
   <button class="btn danger" id="clr" style="margin-top:10px">すべての明細・ローンを削除</button><button class="btn danger" id="reset">初期データに戻す</button></div>`;
@@ -359,7 +360,7 @@ function renderPdfPreview(out,info){
   };
 }
 function monthClone(x,m){
-  const {dueDate,pdfKey,imageKey,...base}=x;
+  const {dueDate,pdfKey,imageKey,csvKey,...base}=x;
   return {...base,id:uid(),m,d:m+'-'+String(Math.min(+(x.d||'0000-00-01').slice(8),new Date(+m.slice(0,4),+m.slice(5),0).getDate())).padStart(2,'0')};
 }
 
@@ -500,6 +501,211 @@ function renderImagePreview(out,info,lib,imageUrl){
   refresh();
 }
 
+/* ---------- PayPay CSV取り込み：ファイルは端末内で処理 ---------- */
+let csvGeneration=0;
+const csvNorm=s=>String(s??'').normalize('NFKC').trim();
+function csvTable(text){
+  const out=[];let row=[],value='',quoted=false,closed=false;
+  const cell=()=>{row.push(value);value='';closed=false;}
+  const record=()=>{cell();if(row.some(s=>s.trim()))out.push(row);row=[];}
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(quoted){
+      if(c==='"'&&text[i+1]==='"'){value+='"';i++;}
+      else if(c==='"'){quoted=false;closed=true;}
+      else value+=c;
+    }else if(c===','){cell();}
+    else if(c==='\r'||c==='\n'){if(c==='\r'&&text[i+1]==='\n')i++;record();}
+    else if(c==='"'&&!value&&!closed){quoted=true;}
+    else if(closed||c==='"'){throw Error('CSVの引用符の形式が正しくありません。元のCSVを選び直してください。');}
+    else value+=c;
+  }
+  if(quoted)throw Error('CSVの途中で引用符が閉じていません。元のCSVを選び直してください。');
+  if(row.length||value||closed)record();
+  return out;
+}
+function csvDate(v){
+  const k=csvNorm(v).match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[ T]\d{1,2}:\d{2}(?::\d{2})?)?$/);
+  if(!k)return '';
+  const [,y,m,d]=k.map(Number),date=new Date(Date.UTC(y,m-1,d));
+  if(y<2000||y>2199||date.getUTCFullYear()!==y||date.getUTCMonth()+1!==m||date.getUTCDate()!==d)return '';
+  return date.toISOString().slice(0,10);
+}
+function csvYen(v){
+  const k=csvNorm(v);
+  if(!k||/^[-—–]$/.test(k))return 0;
+  if(!/^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(k))return null;
+  const n=Number(k.replaceAll(',',''));
+  return Number.isSafeInteger(n)&&n<=1000000000?n:null;
+}
+function parsePayPayCSV(text){
+  const [head,...table]=csvTable(text.replace(/^\uFEFF/,''));
+  if(!head)throw Error('CSVにデータがありません。');
+  const names=head.map(csvNorm), fields=['取引日','出金金額(円)','入金金額(円)','取引内容','取引先','取引方法','取引番号'];
+  const loc=fields.map(f=>names.indexOf(f));
+  if(loc.some(i=>i<0)||fields.some(f=>names.filter(n=>n===f).length!==1))throw Error('PayPayの取引履歴CSVの列が見つかりません。');
+  if(!table.length||table.length>1000)throw Error('明細がありません。または1回の上限（1,000件）を超えています。');
+  const seen=new Set();
+  return table.map((r,i)=>{
+    if(r.length!==head.length)throw Error('明細 '+(i+1)+' 件目の列数が合いません。元のCSVを選び直してください。');
+    const [timestamp,outRaw,inRaw,labelRaw,shopRaw,methodRaw,idRaw]=loc.map(j=>r[j]);
+    const date=csvDate(timestamp), out=csvYen(outRaw), incoming=csvYen(inRaw);
+    const label=csvNorm(labelRaw), method=csvNorm(methodRaw).slice(0,120)||'取引方法なし', id=csvNorm(idRaw);
+    const debit=/^(?:支払い|請求書払い)$/.test(label), refund=label==='返金';
+    if(!date||out===null||incoming===null)throw Error('明細 '+(i+1)+' 件目の日付または金額を読めません。');
+    const card=/クレジット|カード/.test(method)&&!/ギフトカード/.test(method);
+    const valid=debit?out>0&&!incoming:refund?incoming>0&&!out:false;
+    // Some card entries use alphanumeric IDs; a payment and its refund can
+    // share the same transaction number. Distinguish them and partial refunds.
+    const eligible=(debit||refund)&&valid&&/^[A-Za-z0-9][A-Za-z0-9_-]{5,79}$/.test(id)&&method!=='取引方法なし';
+    const sourceKey=refund?[id,'refund',csvNorm(timestamp).replaceAll('/','-'),incoming].join(':'):[id,'payment'].join(':');
+    const repeat=eligible&&seen.has(sourceKey);
+    if(eligible)seen.add(sourceKey);
+    const reason=!debit&&!refund?'家計の支出・返金ではないため除外':!eligible?'入出金・取引番号・取引方法の形式を確認できないため除外':repeat?'同じ取引がCSV内にあるため除外':'';
+    const shop=String(shopRaw||'').trim().replace(/\s+/g,' ').slice(0,160);
+    return {date,out,incoming,label,shop:shop&&shop!=='-'?shop:label,method,sourceKey,card,eligible:eligible&&!repeat,reason,amount:refund?-incoming:out,index:i};
+  });
+}
+async function csvLoadFile(file){
+  if(!file||file.size>4*1024*1024||!file.name.toLowerCase().endsWith('.csv'))throw Error('4MB以下のCSVファイルを選んでください。');
+  const bytes=await file.arrayBuffer();
+  let rows,error;
+  for(const enc of ['utf-8','shift_jis']){
+    let input;
+    try{input=new TextDecoder(enc,{fatal:true}).decode(bytes);}catch{continue;}
+    try{rows=parsePayPayCSV(input);break;}catch(e){if(!error)error=e;}
+  }
+  if(!rows)throw error||Error('CSVはUTF-8かShift_JISで出力してください。');
+  if(!globalThis.crypto?.subtle)throw Error('安全に重複確認するため、HTTPSの家計簿URLで開いてください。');
+  const encode=new TextEncoder();
+  await Promise.all(rows.filter(r=>r.eligible).map(async r=>{
+    const buf=await crypto.subtle.digest('SHA-256',encode.encode('paypay:'+r.sourceKey));
+    r.csvKey='paypay:'+Array.from(new Uint8Array(buf),n=>n.toString(16).padStart(2,'0')).join('');
+  }));
+  return rows;
+}
+function armPayPayImport(){
+  const sheet=$('#sheet'),generation=++csvGeneration;
+  sheet.innerHTML='<section id="csv_panel"><h3>PayPayのCSVを取り込む</h3><p class="note">「取引履歴」から出力したCSVを選択します。ファイルは外部に送信しません。</p>'
+    +'<label class="fl">取引履歴CSV<input type="file" id="csv_file" accept=".csv,text/csv"></label><div id="csv_out"></div><p id="csv_status" role="status" class="note"></p>'
+    +'<div class="btns"><button id="csv_exit" type="button">閉じる</button></div></section>';
+  $('#csv_exit').onclick=()=>{++csvGeneration;close();};
+  $('#ov').classList.add('show');sheet.scrollTop=0;
+  let reads=0;
+  $('#csv_file').onchange=async(e)=>{
+    const ver=++reads,f=e.target.files[0],status=$('#csv_status'),out=$('#csv_out');
+    out.replaceChildren();status.textContent='';
+    if(!f)return;
+    status.textContent='CSVを確認しています…';
+    const active=()=>generation===csvGeneration&&ver===reads&&!!$('#csv_panel')&&$('#ov').classList.contains('show');
+    try{const rows=await csvLoadFile(f);if(active()){status.textContent='';drawPayPayReview(out,rows);}}
+    catch(e){if(active())status.textContent=e?.message||'CSVを読み取れませんでした。';}
+  };
+}
+function drawPayPayReview(out,rows){
+  const stored=new Set(S.tx.map(t=>t.csvKey).filter(Boolean));
+  const categories=[...new Set([PDF_CATEGORY,...S.exp])];
+  const listOpt=arr=>arr.map(([v,t])=>'<option value="'+esc(v)+'">'+esc(t)+'</option>').join('');
+  const catOpts=listOpt(categories.map(c=>[c,c]));
+  const groups=new Map();
+  const eligible=rows.filter(r=>r.eligible), excluded=rows.filter(r=>!r.eligible);
+  for(const r of eligible){
+    if(!groups.has(r.method))groups.set(r.method,{method:r.method,card:r.card,rows:[],index:groups.size});
+    groups.get(r.method).rows.push(r);
+  }
+  const groupList=[...groups.values()];
+  const showAmount=r=>r.eligible?yen(r.amount):(r.out?'出金 '+yen(r.out):'入金 '+yen(r.incoming));
+  out.innerHTML='<p><b>全'+rows.length+'件／支出・返金'+eligible.length+'件</b></p>'
+    +'<p class="note">支払いと請求書払いは支出、返金はマイナス支出として登録します。チャージ・投資・ポイント獲得は対象外です。カードの引落月は選んだカードの設定に従います。</p>'
+    +'<label class="fl">費目を一括変更<select id="csv_all">'+catOpts+'</select></label>'
+    +groupList.map(g=>{
+      const opts=g.card?S.cards.map(c=>['c:'+c.id,c.name]):S.accs.filter(a=>a!==S.ext).map(a=>[a,a]);
+      const excludedGroup=g.rows.every(r=>stored.has(r.csvKey));
+      return '<details class="card csv_group" open data-csv-group="'+g.index+'"><summary>'+esc(g.method)+'（'+g.rows.length+'件）</summary>'
+      +'<label class="fl">登録先<select data-csv-target>'+listOpt([['',''+(g.card?'カードを選択':'口座を選択')],...opts,['__new__',g.card?'カードを新規作成':'口座を新規作成'],['__skip__','この方法は取り込まない']])+'</select></label>'
+      +'<div data-csv-new hidden><label class="fl">'+(g.card?'新しいカード名':'新しい口座名')+'<input type="text" maxlength="60" data-csv-name></label>'
+      +(g.card?'<label class="fl">支払い月<select data-csv-delay><option value="">選択してください</option><option value="0">当月</option><option value="1">翌月</option><option value="2">翌々月</option></select></label><p class="note">新しいカードの引落口座は自動で設定しません。</p>':'<p class="note">開始残高は0円です。チャージは含めないため、必要なら後で設定や振替で調整してください。</p>')+'</div>'
+      +'<div class="pdf_rows">'+g.rows.map(r=>'<div class="pdf_row"><label><input type="checkbox" data-csv-row="'+r.index+'"'+(excludedGroup?' disabled':'')+'> <b>'+esc(r.shop)+'</b> '+showAmount(r)+'</label><small>'+esc(r.date)+'　'+esc(r.label)+' <span data-csv-flag></span></small><label class="fl">費目<select data-csv-cat>'+catOpts+'</select></label></div>').join('')+'</div></details>';
+    }).join('')
+    +(excluded.length?'<details class="card"><summary>取り込まない明細（'+excluded.length+'件）</summary>'+excluded.map(r=>'<div class="row"><span>'+esc(r.date)+'　'+esc(r.label)+'<small>'+esc(r.shop)+'　'+esc(r.reason)+'</small></span><b>'+showAmount(r)+'</b></div>').join('')+'</details>':'')
+    +'<p id="csv_review" role="status" class="note"></p><label class="fl c"><input id="csv_confirm" type="checkbox">登録内容を確認しました</label>'
+    +'<div class="btns"><button type="button" class="pri" id="csv_commit">選択した明細を登録</button></div>';
+  const confirm=$('#csv_confirm'),compact=s=>csvNorm(s).replace(/\s+/g,'');
+  const byIndex=new Map(eligible.map(r=>[r.index,r]));
+  const ops=groupList.map(g=>{
+    const box=out.querySelector('[data-csv-group="'+g.index+'"]');
+    const q=s=>box.querySelector('[data-csv-'+s+']');
+    const group={...g,box,target:q('target'),newbox:q('new'),name:q('name'),delay:q('delay')};
+    if(!g.card){
+      const exact=S.accs.find(a=>a!==S.ext&&compact(a)===compact(g.method));if(exact)group.target.value=exact;
+      group.name.value=g.method==='PayPayポイント'||g.method==='PayPay残高'?g.method:'';
+    }else{
+      const exact=S.cards.find(c=>compact(c.name)===compact(g.method));if(exact)group.target.value='c:'+exact.id;
+    }
+    group.rows=[...box.querySelectorAll('[data-csv-row]')].map(check=>{
+      const r=byIndex.get(+check.dataset.csvRow),div=check.closest('.pdf_row');check.checked=!stored.has(r.csvKey);
+      return {r,check,cat:div.querySelector('[data-csv-cat]'),flag:div.querySelector('[data-csv-flag]'),manual:false};
+    });
+    return group;
+  });
+  function refresh(){
+    let error='',count=0,sum=0;
+    const allExisting=new Set([...S.cards.map(x=>x.name),...S.accs].map(compact)),created=new Set();
+    for(const g of ops){
+      const dest=g.target.value,isNew=dest==='__new__',skip=dest==='__skip__';g.newbox.hidden=!isNew;
+      for(const x of g.rows){
+        const exact=stored.has(x.r.csvKey);
+        const manual=!exact&&dest&&!isNew&&!skip&&S.tx.some(t=>t.acc===dest&&t.type==='exp'&&t.d===x.r.date&&t.amt===x.r.amount);
+        if(exact||manual&&!x.manual)x.check.checked=false;
+        x.manual=manual;
+        x.check.disabled=exact||skip;
+        x.flag.textContent=exact?'取引番号が登録済み':manual?'同じ日・金額の明細あり（別の取引ならチェック可）':'';
+      }
+      const active=g.rows.filter(x=>x.check.checked&&!x.check.disabled);
+      if(!active.length)continue;
+      count+=active.length;sum+=active.reduce((n,x)=>n+x.r.amount,0);
+      if(!dest){error||='登録先を選択してください。';continue;}
+      if(isNew){
+        const nm=compact(g.name.value);
+        if(!nm){error||='新しいカード・口座名を入力してください。';continue;}
+        if(allExisting.has(nm)||created.has(nm)||/^(?:c:|__)/.test(nm)){error||='重複していないカード・口座名を入力してください。';continue;}
+        if(g.card&&!g.delay.value){error||='新しいカードの支払い月を選択してください。';continue;}
+        created.add(nm);
+      }
+    }
+    $('#csv_review').textContent='登録する明細：'+count+'件 ／ 差し引き '+yen(sum)+(error?'　'+error:'');
+    $('#csv_commit').disabled=!!error||!count||!confirm.checked;
+  }
+  const change=()=>{confirm.checked=false;refresh();};
+  for(const g of ops){
+    g.box.oninput=change;
+  }
+  $('#csv_all').onchange=e=>{for(const g of ops)for(const x of g.rows)x.cat.value=e.target.value;change();};
+  confirm.onchange=refresh;
+  $('#csv_commit').onclick=()=>{
+    refresh();if($('#csv_commit').disabled)return;
+    const cards=[...S.cards],accounts=[...S.accs],entries=[];
+    const init={...S.init};
+    for(const g of ops){
+      const chosen=g.rows.filter(x=>x.check.checked&&!x.check.disabled);
+      if(!chosen.length)continue;
+      let dest=g.target.value;
+      if(dest==='__new__'){
+        const name=g.name.value.trim();
+        if(g.card){const card={name,id:uid(),acc:'',delay:+g.delay.value};cards.push(card);dest='c:'+card.id;}
+        else{accounts.push(name);Object.defineProperty(init,name,{value:0,writable:true,enumerable:true,configurable:true});dest=name;}
+      }
+      for(const x of chosen)entries.push({id:uid(),m:x.r.date.slice(0,7),d:x.r.date,type:'exp',item:x.cat.value,amt:x.r.amount,acc:dest,note:x.r.shop,csvKey:x.r.csvKey});
+    }
+    const next={...S,cards,accs:accounts,init,exp:[...new Set([...S.exp,...entries.map(x=>x.item)])],tx:[...S.tx,...entries]};
+    try{localStorage.setItem(KEY,JSON.stringify(next));}
+    catch{$('#csv_review').textContent='保存できませんでした。既存の明細は変更していません。';return;}
+    S=next;cur=entries.reduce((a,x)=>a>x.m?a:x.m,entries[0].m);view='list';flt=null;++csvGeneration;
+    close();render();window.scrollTo(0,0);toast(entries.length+'件を登録しました');
+  };
+  refresh();
+}
+
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
   const g=s=>e.target.closest(s);
@@ -509,6 +715,7 @@ document.addEventListener('click',e=>{
   else if(g('#fab'))editEntry();
   else if(g('#open_pdf'))armPdfImport();
   else if(g('#open_img'))armImageImport();
+  else if(g('#open_csv'))armPayPayImport();
   else if(el=g('[data-e]'))editEntry(el.dataset.e);
   else if(el=g('[data-l]'))editLoan(el.dataset.l);
   else if(el=g('[data-f]')){flt=el.dataset.f;view='list';render();window.scrollTo(0,0)}

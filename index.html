@@ -52,6 +52,20 @@ textarea{width:100%;height:90px;border-radius:10px;border:1px solid var(--line);
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(90px + env(safe-area-inset-bottom,0px));background:#222;color:#fff;padding:10px 16px;border-radius:20px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:30;font-size:14px}#toast.show{opacity:1}
 .pdf_rows{display:grid;gap:8px}.pdf_row{padding:8px;border:1px solid var(--line);border-radius:10px}.pdf_row small{display:block;color:var(--sub);margin:4px 0}.pdf_row .fl{margin-bottom:0}#pdf_import_panel :disabled{opacity:.5}#pdf_account_label[hidden]{display:none}
 .img_grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}.img_row .fl{margin-bottom:8px}.img_source{margin-bottom:12px}.img_source img{display:block;width:min(100%,400px);height:auto;margin:8px auto;border-radius:8px}.img_source summary{cursor:pointer}#img_add{margin-top:10px}#img_commit:disabled{opacity:.55}
+/* Keep the required marker readable with or without color. */
+:root{--req:#285caf;--req-blank:#a44c04}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--req:#a8c5ff;--req-blank:#ffc084}}
+:root[data-theme="dark"]{--req:#a8c5ff;--req-blank:#ffc084}
+.import_badge{display:inline-block;margin-inline-start:.45em;padding:0 .4em;border:1px solid currentColor;border-radius:4px;color:var(--req);font-size:11px;font-weight:700;white-space:nowrap}
+.fl.import_required>input:not([type=checkbox]),.fl.import_required>select{border:2px solid var(--req);padding:9px}
+.fl.import_required>input:not([type=checkbox]):invalid,.fl.import_required>select:invalid,.fl.import_required>input[data-import-missing]{border-color:var(--req-blank)}
+.fl.import_check.import_required{padding:8px;border:2px solid var(--req);border-radius:10px}
+.fl.import_check[data-import-missing]{border-color:var(--req-blank)}
+.import_badge[hidden]{display:none}
+.fl.import_check>.import_badge{margin-inline-start:auto}
+.import_check input{flex-shrink:0;accent-color:var(--req)}
+.import_hint{margin:4px 0 10px}
+.import_cat_add{display:block;margin:4px 0 10px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ac)}.import_cat_form{margin:0 0 10px}.import_cat_form p{margin:4px 0}.import_cat_status:empty{display:none}
 .csv_group summary{cursor:pointer;font-weight:600;margin-bottom:8px}.csv_group [data-csv-new][hidden]{display:none}#csv_commit:disabled{opacity:.55}
 </style>
 </head>
@@ -88,7 +102,7 @@ let cur=(()=>{const d=new Date();const t=d.getFullYear()+'-'+String(d.getMonth()
 
 function calc(m){
   const bal={};S.accs.forEach(a=>bal[a]=+S.init[a]||0);
-  let inc=0,exp=0,sav=0;const cat={},due={};
+  let inc=0,exp=0,sav=0;const cat=Object.create(null),due={};
   S.tx.filter(t=>t.m<=m).forEach(t=>{
     const c=t.m===m;
     const ex=()=>{if(!c)return;exp+=t.amt;cat[t.item]=(cat[t.item]||0)+t.amt;if(t.item==='貯蓄')sav+=t.amt};
@@ -282,13 +296,77 @@ function copyMonth(a,b){S.tx.filter(x=>x.m===a).forEach(x=>S.tx.push(monthClone(
 /* ---------- 三菱UFJカード明細PDF ---------- */
 let pdfReadToken=0;
 const PDF_CATEGORY='カード利用';
+const importBadge='<span class="import_badge" aria-hidden="true">必須</span>';
+const importOptionalBadge=importBadge.replace(' aria-hidden',' hidden aria-hidden');
+const importHint='<p class="note import_hint">「必須」が付いた欄を確認してください。オレンジの枠は未入力・未選択です。</p>';
+function markImportRequired(control,required,missing=false){
+  if(!control)return;
+  const label=control.closest('label');
+  control.required=required;
+  label.classList.toggle('import_required',required);
+  label.querySelector('.import_badge').hidden=!required;
+  control.toggleAttribute('data-import-missing',required&&missing);
+  if(control.type==='checkbox')label.toggleAttribute('data-import-missing',required&&missing);
+}
+const importCatButton='<button type="button" class="import_cat_add" data-import-cat-add aria-expanded="false">＋ 費目を追加</button>';
+function importCategories(){
+  const names=[...new Set([PDF_CATEGORY,...S.exp])];
+  const key=s=>String(s).trim().normalize('NFKC');
+  const options=()=>names.map(name=>'<option value="'+esc(name)+'">'+esc(name)+'</option>').join('');
+  const bind=out=>{
+    out._importCatController?.abort();
+    const controller=new AbortController();out._importCatController=controller;
+    const status=document.createElement('p');
+    status.className='note import_cat_status';status.setAttribute('role','status');
+    status.setAttribute('aria-live','polite');out.prepend(status);
+    const form=document.createElement('form');
+    form.className='card import_cat_form';
+    form.innerHTML='<label class="fl">新しい費目名<input type="text" maxlength="64" autocomplete="off"></label><p class="note">この費目を設定した明細を登録すると、次回からも選べます。</p><p class="note import_cat_status" role="alert"></p><div class="btns"><button type="button">キャンセル</button><button type="submit" class="pri">候補に追加</button></div>';
+    const input=form.querySelector('input'),error=form.querySelector('[role="alert"]');
+    let button=null;
+    const hide=()=>{form.remove();button.setAttribute('aria-expanded','false');button.focus();button=null};
+    form.querySelector('[type="button"]').onclick=hide;
+    form.oninput=e=>e.stopPropagation();
+    form.onchange=e=>e.stopPropagation();
+    form.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();hide()}};
+    form.onsubmit=e=>{
+      e.preventDefault();
+      const name=input.value.trim();
+      if(!name){error.textContent='費目名を入力してください。';input.focus();return;}
+      if(names.some(n=>key(n)===key(name))){error.textContent='同じ名前の費目があります。候補から選んでください。';input.focus();return;}
+      names.push(name);
+      for(const sel of out.querySelectorAll('select[data-import-category]')){
+        const opt=document.createElement('option');
+        opt.value=opt.textContent=name;sel.append(opt);
+      }
+      const target=button.previousElementSibling.querySelector('select[data-import-category]');
+      if(target&&!target.dataset.importBulk){
+        target.value=name;
+        target.dispatchEvent(new Event('input',{bubbles:true}));
+        target.dispatchEvent(new Event('change',{bubbles:true}));
+      }
+      const note='「'+name+'」を費目の候補に追加しました。'+(target?.dataset.importBulk?'明細ごとに選ぶか、上の欄で一括変更できます。':'この明細に設定しました。');
+      hide();status.textContent=note;toast(target?.dataset.importBulk?'選択肢に追加しました':'この明細に費目を設定しました');
+    };
+    out.addEventListener('click',e=>{
+      const trigger=e.target.closest('[data-import-cat-add]');
+      if(!trigger||!out.contains(trigger))return;
+      if(button===trigger){hide();return;}
+      if(button)button.setAttribute('aria-expanded','false');
+      button=trigger;button.setAttribute('aria-expanded','true');
+      error.textContent='';input.value='';
+      button.after(form);input.focus();
+    },{signal:controller.signal});
+  };
+  return {options,bind};
+}
 const pdfTextKey=s=>String(s||'').normalize('NFKC').replace(/\s+/g,'');
 const pdfDate=s=>s.replaceAll('-','/');
 function armPdfImport(){
   const token=++pdfReadToken;
   const active=()=>token===pdfReadToken&&$('#ov').classList.contains('show')&&$('#pdf_import_panel');
   const sheet=$('#sheet');
-  sheet.innerHTML='<section id="pdf_import_panel"><h3>カード明細PDFの取り込み</h3><p class="note">三菱UFJニコスと楽天カードの対応形式を端末内で読み取ります。登録ボタンを押すまで保存しません。</p><label class="fl">カードのご利用明細書<input id="pdf_file" type="file" accept=".pdf,application/pdf"></label><p id="pdf_status" class="note" role="status"></p><div id="pdf_result"></div><div class="btns"><button type="button" id="pdf_exit">閉じる</button></div></section>';
+  sheet.innerHTML='<section id="pdf_import_panel"><h3>カード明細PDFの取り込み</h3><p class="note">三菱UFJニコスと楽天カードの対応形式を端末内で読み取ります。登録ボタンを押すまで保存しません。</p>'+importHint+'<label class="fl import_required">カードのご利用明細書'+importBadge+'<input id="pdf_file" required type="file" accept=".pdf,application/pdf"></label><p id="pdf_status" class="note" role="status"></p><div id="pdf_result"></div><div class="btns"><button type="button" id="pdf_exit">閉じる</button></div></section>';
   $('#ov').classList.add('show');sheet.scrollTop=0;
   $('#pdf_exit').onclick=()=>{++pdfReadToken;close()};
   let run=0;
@@ -318,18 +396,19 @@ function renderPdfPreview(out,info){
   const detail=rak?(info.billed!==null&&info.sum!==info.billed?'（請求額とは差があります。明細を確認してください）':'（新規の1回払い）'):'（PDFの新規ご利用額と一致）';
   const isDupExact=r=>S.tx.some(x=>x.pdfKey===r.importKey);
   const opts=arr=>arr.map(([value,label])=>'<option value="'+esc(value)+'">'+esc(label)+'</option>').join('');
-  const cats=[...new Set([PDF_CATEGORY,...S.exp])];
-  const catOpts=opts(cats.map(c=>[c,c]));
+  const importCats=importCategories();
+  const catOpts=importCats.options();
   out.innerHTML='<p><b>'+esc(name)+'　'+info.rows.length+'件／'+yen(info.sum)+'</b>'+detail+'</p>'
     +'<p class="note">引落日：'+pdfDate(info.due)+(info.billed===null?'':(info.pending?'　請求予定額：':'　請求額：')+yen(info.billed))
     +(rak?'<br>楽天カードは新規の1回払いを取り込みます。分割・リボ、返金・調整、繰越分は登録しません。':'<br>請求額は確認用です。前月残高や手数料はここでは登録しません。')
     +'家計簿のカード引落集計には、登録した利用明細の合計が入ります。</p>'
     +(candidates.length?'<details class="card"><summary>登録対象外（'+candidates.length+'件）</summary>'+candidates.map(r=>'<div class="row"><span>'+pdfDate(r.date)+'　'+esc(r.shop)+'<small>'+esc(r.reason)+'</small></span></div>').join('')+'</details>':'')
-    +'<label class="fl">カード<select id="pdf_card">'+opts([['','カードを選択'],...S.cards.map(c=>[c.id,c.name]),['__new__',name+'を新規作成']])+'</select></label>'
+    +'<label class="fl import_required">カード'+importBadge+'<select id="pdf_card" required>'+opts([['','カードを選択'],...S.cards.map(c=>[c.id,c.name]),['__new__',name+'を新規作成']])+'</select></label>'
     +'<label class="fl" id="pdf_account_label">新規カードの引落口座<select id="pdf_account">'+opts([['','設定しない'],...S.accs.filter(a=>a!==S.ext).map(a=>[a,a])])+'</select></label>'
-    +'<label class="fl">費目を一括変更<select id="pdf_cat_all">'+catOpts+'</select></label>'
-    +'<div class="pdf_rows">'+info.rows.map((r,i)=>'<div class="pdf_row"><label><input type="checkbox" data-pdf-row="'+i+'"> <b>'+esc(r.shop)+'</b> '+yen(r.amount)+'</label><small>'+pdfDate(r.date)+' <span data-pdf-flag="'+i+'"></span></small><label class="fl">費目<select data-pdf-cat="'+i+'" aria-label="明細 '+(i+1)+' の費目">'+catOpts+'</select></label></div>').join('')+'</div>'
+    +'<label class="fl">費目を一括変更<select id="pdf_cat_all" data-import-category data-import-bulk="1">'+catOpts+'</select></label>'+importCatButton
+    +'<div class="pdf_rows">'+info.rows.map((r,i)=>'<div class="pdf_row"><label><input type="checkbox" data-pdf-row="'+i+'"> <b>'+esc(r.shop)+'</b> '+yen(r.amount)+'</label><small>'+pdfDate(r.date)+' <span data-pdf-flag="'+i+'"></span></small><label class="fl">費目<select data-pdf-cat="'+i+'" aria-label="明細 '+(i+1)+' の費目" data-import-category>'+catOpts+'</select></label>'+importCatButton+'</div>').join('')+'</div>'
     +'<p id="pdf_selected" class="note" role="status"></p><div class="btns"><button type="button" class="pri" id="pdf_commit">選択した明細を登録</button></div>';
+  importCats.bind(out);
   const pick=$('#pdf_card'),account=$('#pdf_account_label');
   pick.value=preferred?.id||(matching.length?'':'__new__');
   const rowboxes=[...out.querySelectorAll('[data-pdf-row]')];
@@ -377,8 +456,8 @@ function armImageImport(){
   imageImportCleanup?.();
   const sheet=$('#sheet');
   sheet.innerHTML='<section id="img_import_panel"><h3>カード明細画像の取り込み</h3>'
-    +'<p class="note">「毎月のご利用状況」など、右側に赤い金額が並ぶ画面のJPEG・PNGに対応します。キャンセル済みの灰色の行は対象外です。</p>'
-    +'<label class="fl">スクリーンショット<input id="img_file" type="file" accept="image/jpeg,image/png,.jpeg,.jpg,.png"></label>'
+    +'<p class="note">「毎月のご利用状況」など、右側に赤い金額が並ぶ画面のJPEG・PNGに対応します。キャンセル済みの灰色の行は対象外です。</p>'+importHint
+    +'<label class="fl import_required">スクリーンショット'+importBadge+'<input id="img_file" required type="file" accept="image/jpeg,image/png,.jpeg,.jpg,.png"></label>'
     +'<p id="img_status" class="note" role="status"></p><div id="img_result"></div>'
     +'<div class="btns"><button type="button" id="img_exit">閉じる</button></div></section>';
   $('#ov').classList.add('show');sheet.scrollTop=0;
@@ -407,29 +486,30 @@ function armImageImport(){
 }
 function renderImagePreview(out,info,lib,imageUrl){
   const opts=arr=>arr.map(([v,l])=>'<option value="'+esc(v)+'">'+esc(l)+'</option>').join('');
-  const cats=[...new Set([PDF_CATEGORY,...S.exp])];
-  const catOpts=opts(cats.map(c=>[c,c]));
+  const importCats=importCategories();
+  const catOpts=importCats.options();
   out.innerHTML='<p><b>読み取った候補：'+info.rows.length+'件</b></p>'
     +'<p class="note">OCRは誤認識することがあります。「元の画像を見る」で利用日・店名・金額を照合してください。</p>'
     +'<details class="img_source"><summary>元の画像を見る</summary><img id="img_original" alt="取り込む元のスクリーンショット"></details>'
-    +'<label class="fl">スクリーンショットの撮影日（必須）<input type="date" id="img_ref"></label>'
+    +'<label class="fl import_required">スクリーンショットの撮影日'+importBadge+'<input type="date" id="img_ref" required></label>'
     +'<p class="note">撮影日から「○日前」と年のない日付を変換します。</p>'
-    +'<label class="fl">カード（必須）<select id="img_card">'+opts([['','カードを選択'],...S.cards.map(c=>[c.id,c.name]),['__new__','新しいカードを作る']])+'</select></label>'
-    +'<div id="img_new" hidden><label class="fl">カード名<input id="img_card_name" type="text" maxlength="64"></label>'
+    +'<label class="fl import_required">カード'+importBadge+'<select id="img_card" required>'+opts([['','カードを選択'],...S.cards.map(c=>[c.id,c.name]),['__new__','新しいカードを作る']])+'</select></label>'
+    +'<div id="img_new" hidden><label class="fl">カード名'+importOptionalBadge+'<input id="img_card_name" type="text" maxlength="64"></label>'
     +'<label class="fl">引落口座<select id="img_acc">'+opts([['','設定しない'],...S.accs.filter(a=>a!==S.ext).map(a=>[a,a])])+'</select></label>'
     +'<label class="fl">引落月の設定<select id="img_delay">'+opts([['0','当月'],['1','翌月'],['2','翌々月']])+'</select></label></div>'
     +'<label class="fl">引落日（分かるときだけ）<input type="date" id="img_due"></label>'
     +'<p class="note">画像には引落日がありません。未入力なら選択したカードの設定に従います。引落日が異なる場合は分けて登録してください。</p>'
-    +'<label class="fl">費目を一括変更<select id="img_category">'+catOpts+'</select></label>'
+    +'<label class="fl">費目を一括変更<select id="img_category" data-import-category data-import-bulk="1">'+catOpts+'</select></label>'+importCatButton
     +'<div id="img_rows" class="pdf_rows"></div>'
     +'<button type="button" class="btn" id="img_add">明細を1行追加</button>'
     +'<p id="img_review" class="note" role="status"></p>'
-    +'<label class="fl c"><input type="checkbox" id="img_confirm"> 日付・店名・金額を確認しました</label>'
+    +'<label class="fl c import_required import_check" data-import-missing><input type="checkbox" id="img_confirm" required> 日付・店名・金額を確認しました'+importBadge+'</label>'
     +'<div class="btns"><button type="button" class="pri" id="img_commit">選択した明細を登録</button></div>';
+  importCats.bind(out);
   $('#img_original').src=imageUrl;
   $('#img_delay').value='1';
   const items=[];
-  const ref=$('#img_ref'),pick=$('#img_card'),due=$('#img_due'),confirm=$('#img_confirm');
+  const ref=$('#img_ref'),pick=$('#img_card'),due=$('#img_due'),confirm=$('#img_confirm'),cardName=$('#img_card_name');
   const normalize=s=>String(s||'').normalize('NFKC').trim();
   const hasKey=k=>!!k&&S.tx.some(x=>x.imageKey===k);
   const currentCard=()=>S.cards.find(c=>c.id===pick.value);
@@ -438,12 +518,19 @@ function renderImagePreview(out,info,lib,imageUrl){
   const selected=()=>items.filter(r=>r.check.checked&&!r.check.disabled);
   const getAmount=r=>lib.readAmount(r.amount.value);
   const refresh=()=>{
-    $('#img_new').hidden=pick.value!=='__new__';
+    const newCard=pick.value==='__new__';
+    $('#img_new').hidden=!newCard;
+    markImportRequired(cardName,newCard,!cardName.value.trim());
+    markImportRequired(confirm,true,!confirm.checked);
     for(const r of items){
       const exact=hasKey(r.data.imageKey), duplicate=!exact&&!!r.date.value&&amountValid(r)&&candidate(r.date.value,getAmount(r));
       r.check.disabled=exact;
       if(exact||duplicate&&!r.wasDup)r.check.checked=false;
       r.wasDup=duplicate;
+      const required=r.check.checked&&!r.check.disabled;
+      markImportRequired(r.date,required,!r.date.value);
+      markImportRequired(r.amount,required,!amountValid(r));
+      markImportRequired(r.shop,required,!r.shop.value.trim());
       const hints=[];
       if(exact)hints.push('同じ画像から登録済み');
       else if(duplicate)hints.push('同じ日・金額の登録あり（別の利用なら選択可）');
@@ -468,10 +555,10 @@ function renderImagePreview(out,info,lib,imageUrl){
     div.className='pdf_row img_row';
     div.innerHTML='<label class="fl c"><input type="checkbox" data-img-check> 明細 '+index+' を登録</label>'
       +'<small data-img-flag></small><div class="img_grid">'
-      +'<label class="fl">利用日<input data-img-date type="date"></label>'
-      +'<label class="fl">金額（円）<input data-img-amount type="text" inputmode="decimal" maxlength="16"></label></div>'
-      +'<label class="fl">店名・メモ<input data-img-shop type="text" maxlength="160"></label>'
-      +'<label class="fl">費目<select data-img-cat>'+catOpts+'</select></label>'
+      +'<label class="fl">利用日'+importOptionalBadge+'<input data-img-date type="date"></label>'
+      +'<label class="fl">金額（円）'+importOptionalBadge+'<input data-img-amount type="text" inputmode="decimal" maxlength="16"></label></div>'
+      +'<label class="fl">店名・メモ'+importOptionalBadge+'<input data-img-shop type="text" maxlength="160"></label>'
+      +'<label class="fl">費目<select data-img-cat data-import-category>'+importCats.options()+'</select></label>'+importCatButton
       +'<small data-img-raw></small>';
     $('#img_rows').append(div);
     const g=s=>div.querySelector('[data-img-'+s+']');
@@ -593,8 +680,8 @@ async function csvLoadFile(file){
 }
 function armPayPayImport(){
   const sheet=$('#sheet'),generation=++csvGeneration;
-  sheet.innerHTML='<section id="csv_panel"><h3>PayPayのCSVを取り込む</h3><p class="note">「取引履歴」から出力したCSVを選択します。ファイルは外部に送信しません。</p>'
-    +'<label class="fl">取引履歴CSV<input type="file" id="csv_file" accept=".csv,text/csv"></label><div id="csv_out"></div><p id="csv_status" role="status" class="note"></p>'
+  sheet.innerHTML='<section id="csv_panel"><h3>PayPayのCSVを取り込む</h3><p class="note">「取引履歴」から出力したCSVを選択します。ファイルは外部に送信しません。</p>'+importHint
+    +'<label class="fl import_required">取引履歴CSV'+importBadge+'<input type="file" id="csv_file" required accept=".csv,text/csv"></label><div id="csv_out"></div><p id="csv_status" role="status" class="note"></p>'
     +'<div class="btns"><button id="csv_exit" type="button">閉じる</button></div></section>';
   $('#csv_exit').onclick=()=>{++csvGeneration;close();};
   $('#ov').classList.add('show');sheet.scrollTop=0;
@@ -611,9 +698,9 @@ function armPayPayImport(){
 }
 function drawPayPayReview(out,rows){
   const stored=new Set(S.tx.map(t=>t.csvKey).filter(Boolean));
-  const categories=[...new Set([PDF_CATEGORY,...S.exp])];
   const listOpt=arr=>arr.map(([v,t])=>'<option value="'+esc(v)+'">'+esc(t)+'</option>').join('');
-  const catOpts=listOpt(categories.map(c=>[c,c]));
+  const importCats=importCategories();
+  const catOpts=importCats.options();
   const groups=new Map();
   const eligible=rows.filter(r=>r.eligible), excluded=rows.filter(r=>!r.eligible);
   for(const r of eligible){
@@ -624,20 +711,21 @@ function drawPayPayReview(out,rows){
   const showAmount=r=>r.eligible?yen(r.amount):(r.out?'出金 '+yen(r.out):'入金 '+yen(r.incoming));
   out.innerHTML='<p><b>全'+rows.length+'件／支出・返金'+eligible.length+'件</b></p>'
     +'<p class="note">支払いと請求書払いは支出、返金はマイナス支出として登録します。チャージ・投資・ポイント獲得は対象外です。カードの引落月は選んだカードの設定に従います。</p>'
-    +'<label class="fl">費目を一括変更<select id="csv_all">'+catOpts+'</select></label>'
+    +'<label class="fl">費目を一括変更<select id="csv_all" data-import-category data-import-bulk="1">'+catOpts+'</select></label>'+importCatButton
     +groupList.map(g=>{
       const opts=g.card?S.cards.map(c=>['c:'+c.id,c.name]):S.accs.filter(a=>a!==S.ext).map(a=>[a,a]);
       const excludedGroup=g.rows.every(r=>stored.has(r.csvKey));
       return '<details class="card csv_group" open data-csv-group="'+g.index+'"><summary>'+esc(g.method)+'（'+g.rows.length+'件）</summary>'
-      +'<label class="fl">登録先<select data-csv-target>'+listOpt([['',''+(g.card?'カードを選択':'口座を選択')],...opts,['__new__',g.card?'カードを新規作成':'口座を新規作成'],['__skip__','この方法は取り込まない']])+'</select></label>'
-      +'<div data-csv-new hidden><label class="fl">'+(g.card?'新しいカード名':'新しい口座名')+'<input type="text" maxlength="60" data-csv-name></label>'
-      +(g.card?'<label class="fl">支払い月<select data-csv-delay><option value="">選択してください</option><option value="0">当月</option><option value="1">翌月</option><option value="2">翌々月</option></select></label><p class="note">新しいカードの引落口座は自動で設定しません。</p>':'<p class="note">開始残高は0円です。チャージは含めないため、必要なら後で設定や振替で調整してください。</p>')+'</div>'
-      +'<div class="pdf_rows">'+g.rows.map(r=>'<div class="pdf_row"><label><input type="checkbox" data-csv-row="'+r.index+'"'+(excludedGroup?' disabled':'')+'> <b>'+esc(r.shop)+'</b> '+showAmount(r)+'</label><small>'+esc(r.date)+'　'+esc(r.label)+' <span data-csv-flag></span></small><label class="fl">費目<select data-csv-cat>'+catOpts+'</select></label></div>').join('')+'</div></details>';
+      +'<label class="fl">登録先'+importOptionalBadge+'<select data-csv-target>'+listOpt([['',''+(g.card?'カードを選択':'口座を選択')],...opts,['__new__',g.card?'カードを新規作成':'口座を新規作成'],['__skip__','この方法は取り込まない']])+'</select></label>'
+      +'<div data-csv-new hidden><label class="fl">'+(g.card?'新しいカード名':'新しい口座名')+importOptionalBadge+'<input type="text" maxlength="60" data-csv-name></label>'
+      +(g.card?'<label class="fl">支払い月'+importOptionalBadge+'<select data-csv-delay><option value="">選択してください</option><option value="0">当月</option><option value="1">翌月</option><option value="2">翌々月</option></select></label><p class="note">新しいカードの引落口座は自動で設定しません。</p>':'<p class="note">開始残高は0円です。チャージは含めないため、必要なら後で設定や振替で調整してください。</p>')+'</div>'
+      +'<div class="pdf_rows">'+g.rows.map(r=>'<div class="pdf_row"><label><input type="checkbox" data-csv-row="'+r.index+'"'+(excludedGroup?' disabled':'')+'> <b>'+esc(r.shop)+'</b> '+showAmount(r)+'</label><small>'+esc(r.date)+'　'+esc(r.label)+' <span data-csv-flag></span></small><label class="fl">費目<select data-csv-cat data-import-category>'+catOpts+'</select></label>'+importCatButton+'</div>').join('')+'</div></details>';
     }).join('')
     +(excluded.length?'<details class="card"><summary>取り込まない明細（'+excluded.length+'件）</summary>'+excluded.map(r=>'<div class="row"><span>'+esc(r.date)+'　'+esc(r.label)+'<small>'+esc(r.shop)+'　'+esc(r.reason)+'</small></span><b>'+showAmount(r)+'</b></div>').join('')+'</details>':'')
-    +'<p id="csv_review" role="status" class="note"></p><label class="fl c"><input id="csv_confirm" type="checkbox">登録内容を確認しました</label>'
+    +'<p id="csv_review" role="status" class="note"></p><label class="fl c import_required import_check" data-import-missing><input type="checkbox" id="csv_confirm" required>登録内容を確認しました'+importBadge+'</label>'
     +'<div class="btns"><button type="button" class="pri" id="csv_commit">選択した明細を登録</button></div>';
   const confirm=$('#csv_confirm'),compact=s=>csvNorm(s).replace(/\s+/g,'');
+  importCats.bind(out);
   const byIndex=new Map(eligible.map(r=>[r.index,r]));
   const ops=groupList.map(g=>{
     const box=out.querySelector('[data-csv-group="'+g.index+'"]');
@@ -669,6 +757,10 @@ function drawPayPayReview(out,rows){
         x.flag.textContent=exact?'取引番号が登録済み':manual?'同じ日・金額の明細あり（別の取引ならチェック可）':'';
       }
       const active=g.rows.filter(x=>x.check.checked&&!x.check.disabled);
+      const required=active.length>0;
+      markImportRequired(g.target,required,!dest);
+      markImportRequired(g.name,required&&isNew,!g.name.value.trim());
+      markImportRequired(g.delay,required&&isNew,!g.delay?.value);
       if(!active.length)continue;
       count+=active.length;sum+=active.reduce((n,x)=>n+x.r.amount,0);
       if(!dest){error||='登録先を選択してください。';continue;}
@@ -680,6 +772,7 @@ function drawPayPayReview(out,rows){
         created.add(nm);
       }
     }
+    markImportRequired(confirm,true,!confirm.checked);
     $('#csv_review').textContent='登録する明細：'+count+'件 ／ 差し引き '+yen(sum)+(error?'　'+error:'');
     $('#csv_commit').disabled=!!error||!count||!confirm.checked;
   }

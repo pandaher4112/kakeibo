@@ -90,6 +90,8 @@ export function transactionDate(raw,ref){
   const d=new Date(ref+'T00:00:00Z');
   if(!Number.isFinite(+d)||iso(d)!==ref)return '';
   const s=norm(raw).replace(/\s+/g,'');
+  const full=cardStamp(s);
+  if(full)return full.date;
   if(s==='今日')return ref;
   if(s==='昨日'){d.setUTCDate(d.getUTCDate()-1);return iso(d);}
   const rel=s.match(/^(\d{1,2})日前$/);
@@ -103,12 +105,11 @@ export function transactionDate(raw,ref){
   }
   return '';
 }
-export async function readStatementImage(file,update=()=>{},signal){
+export async function readStatementImage(file,update=()=>{},signal,format='auto'){
   if(!file||file.size>15*1024*1024||!/\.(jpe?g|png)$/i.test(file.name))throw Error('15MB以下のJPEGまたはPNGを選んでください。');
   const stop=()=>{if(signal?.aborted)throw new DOMException('Cancelled','AbortError')};
   const src=await image(file);stop();
   const ys=redCenters(src);
-  if(!ys.length||ys.length>40)throw Error('赤い金額欄が見つかりません。このタイプの利用状況画面を、拡大・切り抜きせずに選んでください。');
   let fingerprint='';
   if(globalThis.crypto?.subtle){
     try{fingerprint=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer())),n=>n.toString(16).padStart(2,'0')).join('')}catch{}
@@ -127,14 +128,117 @@ export async function readStatementImage(file,update=()=>{},signal){
   // Keep enough memory for iPhone Safari by using one worker and three strips.
   try{
     stop();update('店名や利用日を読み取っています…');
+    if(format==='auto'){
+      const hdr=await cardLines(worker,src,25,679,74,Math.min(249,src.h));
+      const title=norm(hdr.map(x=>x.text).join('')).replace(/\s/g,'');
+      stop();
+      format=/楽天カード/.test(title)?'rakuten':/取引履歴/.test(title)&&/PayPay/i.test(title)?'paypay':ys.length?'mercari':'unknown';
+    }
+    const key=i=>fingerprint?('image:'+fingerprint+':'+i):'';
+    if(format==='rakuten'||format==='paypay'){
+      const result=await cardRows(worker,src,format,stop);
+      return {format,...result,rows:result.rows.map((r,i)=>({...r,imageKey:key(format+':'+i)}))};
+    }
+    if(format!=='mercari'||!ys.length||ys.length>40)throw Error('明細画面を判別できませんでした。画像の種類を選び、加工していない明細画面を選び直してください。');
     const names=await readStrip(worker,src,ys,'name');stop();
     const dates=await readStrip(worker,src,ys,'date');stop();
     update('金額を読み取っています…');
     const amounts=await readStrip(worker,src,ys,'amount');stop();
-    const rows=ys.map((_,i)=>({shop:names[i],rawDate:dates[i],rawAmount:amounts[i],amount:readAmount(amounts[i]),imageKey:fingerprint?('image:'+fingerprint+':'+i):''}));
-    return {rows};
+    const rows=ys.map((_,i)=>({shop:names[i],rawDate:dates[i],rawAmount:amounts[i],amount:readAmount(amounts[i]),imageKey:key(i)}));
+    return {rows,format};
   }finally{
     signal?.removeEventListener('abort',cancel);
     if(!terminated)await worker.terminate();
   }
+}
+
+function cardCrop(src,x0,x1,y0,y1,mode='auto'){
+  const wid=x1-x0,hei=y1-y0,[raw,t]=canvas(wid,hei),[c,ctx]=canvas(wid*2+24,hei*2+24);
+  const d=t.createImageData(wid,hei);
+  for(let y=0;y<hei;y++){
+    const py=y+y0;
+    const light=mode==='light'||(mode==='auto'&&lum(src.p,(py*src.w+Math.round(src.w*.022))*4)>135);
+    for(let x=0;x<wid;x++){
+      const j=(y*wid+x)*4,l=lum(src.p,(py*src.w+x+x0)*4);
+      const v=light?(l<175?0:255):(l>145?0:255);
+      d.data[j]=d.data[j+1]=d.data[j+2]=v;d.data[j+3]=255;
+    }
+  }
+  t.putImageData(d,0,0);ctx.fillStyle='white';ctx.fillRect(0,0,c.width,c.height);
+  ctx.imageSmoothingEnabled=false;ctx.drawImage(raw,12,12,wid*2,hei*2);
+  return c;
+}
+async function cardLines(worker,src,x0,x1,y0,y1,{mode='auto',psm='11',chars=''}={}){
+  if(y1<=y0)return [];
+  await worker.setParameters({tessedit_pageseg_mode:psm,preserve_interword_spaces:'1',tessedit_char_whitelist:chars});
+  const {data}=await worker.recognize(cardCrop(src,x0,x1,y0,y1,mode),{},{blocks:true,text:true});
+  const out=[];
+  for(const b of data.blocks||[])for(const p of b.paragraphs||[])for(const l of p.lines||[]){
+    const txt=l.text.trim();
+    if(txt)out.push({text:txt,y:y0+((l.bbox.y0+l.bbox.y1)/2-12)/2, top:y0+(l.bbox.y0-12)/2,bottom:y0+(l.bbox.y1-12)/2});
+  }
+  return out.sort((a,b)=>a.y-b.y);
+}
+function cardStamp(input){
+  const s=norm(input).replace(/\s/g,'');
+  const m=s.match(/^(20\d\d)(?:年(\d{1,2})月(\d{1,2})日|[-/](\d{1,2})[-/](\d{1,2}))(?:(\d{1,2})時(\d{2})分|(\d{1,2}):(\d{2}))?$/);
+  if(!m)return null;
+  const y=+m[1],mon=+(m[2]||m[4]),day=+(m[3]||m[5]),d=new Date(Date.UTC(y,mon-1,day));
+  if(d.getUTCFullYear()!==y||d.getUTCMonth()+1!==mon||d.getUTCDate()!==day)return null;
+  const hour=m[6]||m[8],minute=m[7]||m[9];
+  if(hour&&(Number(hour)>23||Number(minute)>59))return null;
+  return {date:iso(d),time:hour?hour.padStart(2,'0')+':'+minute:''};
+}
+function paidGreen(src,y0,y1){
+  for(let y=Math.max(0,Math.round(y0));y<Math.min(src.h,Math.round(y1));y+=2){
+    let n=0;
+    for(let x=132;x<255;x+=2){
+      const i=(y*src.w+x)*4;
+      if(src.p[i+1]>100&&src.p[i+1]-src.p[i]>43&&src.p[i+1]-src.p[i+2]>17)n++;
+    }
+    if(n>=23)return true;
+  }
+  return false;
+}
+async function cardRows(worker,src,format,stop){
+  const pay=format==='paypay', start=pay?242:214;
+  // The PayPay currency suffix is smaller and rendered in a separate column.
+  // Exclude it from digit OCR to prevent 円 becoming a trailing numeral.
+  const right=await cardLines(worker,src,513,pay?657:688,start,src.h,{chars:'0123456789,¥￥−-'});stop();
+  const left=await cardLines(worker,src,pay?132:35,pay?536:477,start,src.h);stop();
+  const footer=!pay?left.find(x=>/おすすめ情報|^広告$/.test(norm(x.text).replace(/\s/g,'')))?.y:undefined;
+  if(right.length>60)throw Error('明細が多すぎます。画面ごとのスクリーンショットに分けてください。');
+  if(!pay){await worker.reinitialize('jpn');stop();}
+  const rows=[];
+  let omitted=0;
+  for(let i=0;i<right.length;i++){
+    const a=right[i], amount=readAmount(a.text);
+    if(footer&&a.y>=footer)break;
+    if(!amount||amount<0||(!pay&&!/[¥￥]/.test(a.text)))continue;
+    if(pay){
+      const end=Math.min(src.h,right[i+1]?.top-16||src.h,a.y+240);
+      const block=left.filter(l=>l.y>=a.y-22&&l.y<end);
+      const dateLine=block.find(l=>cardStamp(l.text)?.time);
+      const name=block.find(l=>Math.abs(l.y-a.y)<19);
+      if(!name||!dateLine||!block.some(l=>/クレジット/.test(norm(l.text).replace(/\s/g,'')))||!paidGreen(src,dateLine.y+45,end)){
+        if(name)omitted++;
+        continue;
+      }
+      const detail=block.filter(l=>l.y>name.y+18&&l.y<dateLine.y-15).map(l=>l.text).join(' ');
+      const stamp=cardStamp(dateLine.text);
+      rows.push({shop:name.text,detail,rawDate:dateLine.text,date:stamp.date,time:stamp.time,rawAmount:a.text,amount});
+    }else{
+      const match=left.find(l=>Math.abs(l.y-a.y)<20&&/^20\d\d[-/]\d{1,2}[-/]\d{1,2}/.test(norm(l.text).replace(/\s/g,'')));
+      if(!match)continue;
+      const m=norm(match.text).replace(/\s/g,'').match(/^(20\d\d[-/]\d{1,2}[-/]\d{1,2})1回払(?:い)?$/);
+      const stamp=m&&cardStamp(m[1]);
+      if(!stamp){omitted++;continue;}
+      const nameLine=left.filter(l=>l.y<a.y-24&&l.y>a.y-78).at(-1);
+      if(!nameLine){omitted++;continue;}
+      const one=await cardLines(worker,src,35,465,Math.max(start,Math.floor(nameLine.top-9)),Math.ceil(nameLine.bottom+8),{psm:'7'});stop();
+      rows.push({shop:one[0]?.text||nameLine.text,rawDate:match.text,date:stamp.date,time:'',rawAmount:a.text,amount});
+    }
+  }
+  if(!rows.length)throw Error(pay?'支払い完了のクレジット明細を読み取れませんでした。PayPayカードの取引履歴を、行全体が見えるように撮り直してください。':'利用日・金額・「1回払い」のそろった明細を読み取れませんでした。楽天カードのご利用明細を撮り直してください。');
+  return {rows,omitted};
 }

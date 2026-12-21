@@ -503,7 +503,7 @@ function armImageImport(){
   imageImportCleanup?.();
   const sheet=$('#sheet');
   sheet.innerHTML='<section id="img_import_panel"><h3>カード明細画像の取り込み</h3>'
-    +'<p class="note">「毎月のご利用状況」など、メルカリの利用状況、PayPayカードの取引履歴、楽天カードの利用明細のJPEG・PNGに対応します。明細の上から下まで撮り、複数枚ある場合は1枚ずつ選んでください。</p>'+importHint
+    +'<p class="note">「毎月のご利用状況」など、メルカリの利用状況、PayPayカードの取引履歴、楽天カードの利用明細のJPEG・PNGに対応します。画像は1枚ずつ選んでください。判別が合わないときは「画像の種類」で指定し直せます。</p>'+importHint
     +'<label class="fl">画像の種類<select id="img_format"><option value="auto">自動で判別</option><option value="mercari">メルカリ</option><option value="paypay">PayPayカード</option><option value="rakuten">楽天カード</option></select></label>'
     +'<label class="fl import_required">スクリーンショット'+importBadge+'<input id="img_file" required type="file" accept="image/jpeg,image/png,.jpeg,.jpg,.png"></label>'
     +'<p id="img_status" class="note" role="status"></p><div id="img_result"></div>'
@@ -525,7 +525,7 @@ function armImageImport(){
       const local=await readImportCopy(f,signal,15,/\.(jpe?g|png)$/i,'JPEGまたはPNG');
       status.textContent='画像の読み取りを準備しています…';
       const {info,lib}=await importStep(async()=>{
-        const lib=await import('./statement-image.mjs?v=card-images-1');
+        const lib=await import('./statement-image.mjs?v=card-images-2');
         const info=await lib.readStatementImage(local,s=>{if(!signal.aborted)status.textContent=s;},signal,format.value);
         return {info,lib};
       },signal,120000,'画像の読み取りが時間内に終わりませんでした。明細のスクリーンショットをもう一度選んでください。');

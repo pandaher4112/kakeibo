@@ -128,23 +128,34 @@ export async function readStatementImage(file,update=()=>{},signal,format='auto'
   // Keep enough memory for iPhone Safari by using one worker and three strips.
   try{
     stop();update('店名や利用日を読み取っています…');
+    const key=i=>fingerprint?('image:'+fingerprint+':'+i):'';
+    const readCard=async kind=>{
+      const result=await cardRows(worker,src,kind,stop);
+      return {format:kind,...result,rows:result.rows.map((r,i)=>({...r,imageKey:key(kind+':'+i)}))};
+    };
     if(format==='auto'){
       const hdr=await cardLines(worker,src,25,679,74,Math.min(249,src.h));
       const title=norm(hdr.map(x=>x.text).join('')).replace(/\s/g,'');
       stop();
-      format=/楽天カード/.test(title)?'rakuten':/取引履歴/.test(title)&&/PayPay/i.test(title)?'paypay':ys.length?'mercari':'unknown';
+      if(/楽天カード/.test(title))return await readCard('rakuten');
+      if(/取引履歴/.test(title)&&/PayPay/i.test(title))return await readCard('paypay');
+      if(!/毎月のご利用状況/.test(title)){
+        // Red badges in adverts are not evidence of the Mercari layout.
+        // Try the dated Rakuten payment rows even if card-header OCR failed.
+        for(const kind of ['rakuten','paypay']){
+          try{return await readCard(kind)}catch(e){stop();if(!(e instanceof UnrecognizedCardRows))throw e;}
+        }
+      }
+      format='mercari';
     }
-    const key=i=>fingerprint?('image:'+fingerprint+':'+i):'';
-    if(format==='rakuten'||format==='paypay'){
-      const result=await cardRows(worker,src,format,stop);
-      return {format,...result,rows:result.rows.map((r,i)=>({...r,imageKey:key(format+':'+i)}))};
-    }
-    if(format!=='mercari'||!ys.length||ys.length>40)throw Error('明細画面を判別できませんでした。画像の種類を選び、加工していない明細画面を選び直してください。');
+    if(format==='rakuten'||format==='paypay')return await readCard(format);
+    if(format!=='mercari'||!ys.length||ys.length>40)throw Error('明細画面を判別できませんでした。「画像の種類」を選んで、明細画面を読み取り直してください。');
     const names=await readStrip(worker,src,ys,'name');stop();
     const dates=await readStrip(worker,src,ys,'date');stop();
     update('金額を読み取っています…');
     const amounts=await readStrip(worker,src,ys,'amount');stop();
     const rows=ys.map((_,i)=>({shop:names[i],rawDate:dates[i],rawAmount:amounts[i],amount:readAmount(amounts[i]),imageKey:key(i)}));
+    if(!rows.some(r=>r.amount!==null&&transactionDate(r.rawDate,'2099-12-31')))throw Error('金額と利用日のそろった明細が見つかりません。「画像の種類」を選んでから読み取り直してください。');
     return {rows,format};
   }finally{
     signal?.removeEventListener('abort',cancel);
@@ -200,6 +211,7 @@ function paidGreen(src,y0,y1){
   }
   return false;
 }
+class UnrecognizedCardRows extends Error{}
 async function cardRows(worker,src,format,stop){
   const pay=format==='paypay', start=pay?242:214;
   // The PayPay currency suffix is smaller and rendered in a separate column.
@@ -208,7 +220,7 @@ async function cardRows(worker,src,format,stop){
   const left=await cardLines(worker,src,pay?132:35,pay?536:477,start,src.h);stop();
   const footer=!pay?left.find(x=>/おすすめ情報|^広告$/.test(norm(x.text).replace(/\s/g,'')))?.y:undefined;
   if(right.length>60)throw Error('明細が多すぎます。画面ごとのスクリーンショットに分けてください。');
-  if(!pay){await worker.reinitialize('jpn');stop();}
+  let namesInJapanese=false;
   const rows=[];
   let omitted=0;
   for(let i=0;i<right.length;i++){
@@ -235,10 +247,11 @@ async function cardRows(worker,src,format,stop){
       if(!stamp){omitted++;continue;}
       const nameLine=left.filter(l=>l.y<a.y-24&&l.y>a.y-78).at(-1);
       if(!nameLine){omitted++;continue;}
+      if(!namesInJapanese){await worker.reinitialize('jpn');stop();namesInJapanese=true;}
       const one=await cardLines(worker,src,35,465,Math.max(start,Math.floor(nameLine.top-9)),Math.ceil(nameLine.bottom+8),{psm:'7'});stop();
       rows.push({shop:one[0]?.text||nameLine.text,rawDate:match.text,date:stamp.date,time:'',rawAmount:a.text,amount});
     }
   }
-  if(!rows.length)throw Error(pay?'支払い完了のクレジット明細を読み取れませんでした。PayPayカードの取引履歴を、行全体が見えるように撮り直してください。':'利用日・金額・「1回払い」のそろった明細を読み取れませんでした。楽天カードのご利用明細を撮り直してください。');
+  if(!rows.length)throw new UnrecognizedCardRows(pay?'支払い完了のクレジット明細を読み取れませんでした。PayPayカードの取引履歴を、行全体が見えるように撮り直してください。':'利用日・金額・「1回払い」のそろった明細を読み取れませんでした。楽天カードのご利用明細を撮り直してください。');
   return {rows,omitted};
 }

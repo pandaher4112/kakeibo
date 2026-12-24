@@ -217,7 +217,7 @@ function loans(){
 }
 function cardSet(){return`<div class="card"><h4>カード</h4>`+(S.cards.length?S.cards.map(cd=>`<div class="row" data-c="${cd.id}"><span>${esc(cd.name)}<small>${DL[cd.delay]}払い${cd.acc?'・引落 '+esc(cd.acc):''}</small></span><span class="note">編集</span></div>`).join(''):'<p class="note">カードはまだありません</p>')+`<button class="btn" id="addcard" style="margin-top:8px">＋ カードを追加</button><p class="note">カードで支払った支出は使用月の支出として集計します。引落口座を設定すると、支払い月にその口座の残高から引かれます。</p></div>`}
 function settings(){
-  return`<div class="card"><h4>表示設定</h4><label class="theme-picker">アプリ全体の配色 <select id="app_theme">${detailThemes.map(([v,l])=>`<option value="${v}" ${detailTheme===v?'selected':''}>${l}</option>`).join('')}</select></label><p class="note">全画面に反映し、この端末に自動保存します。</p></div><div class="card"><h4>口座名と開始残高（${ml(S.start)}の前）</h4><div class="ar note"><span style="flex:1">口座名</span><span style="flex:1">開始残高</span></div>`+S.accs.map((a,i)=>`<div class="ar"><input data-an="${i}" value="${esc(a)}"><input type="number" inputmode="numeric" data-init="${i}" value="${+S.init[a]||0}"></div>`).join('')+`<p class="note">名前を変えると、過去の明細も新しい名前に切り替わります。「${esc(S.ext)}」は残金の合計に含まれない口座です。</p></div>
+  return`<div class="card"><h4>表示設定</h4><label class="theme-picker">アプリ全体の配色 <select id="app_theme">${detailThemes.map(([v,l])=>`<option value="${v}" ${detailTheme===v?'selected':''}>${l}</option>`).join('')}</select></label><p class="note">全画面に反映し、この端末に自動保存します。</p></div><div class="card"><h4>口座名と開始残高（${ml(S.start)}の前）</h4><div class="ar note"><span style="flex:1">口座名</span><span style="flex:1">開始残高</span></div>`+S.accs.map((a,i)=>`<div class="ar"><input data-an="${i}" value="${esc(a)}"><input type="text" inputmode="numeric" data-money data-init="${i}" value="${moneyText(+S.init[a]||0)}"></div>`).join('')+`<p class="note">名前を変えると、過去の明細も新しい名前に切り替わります。「${esc(S.ext)}」は残金の合計に含まれない口座です。</p></div>
   ${cardSet()}<div class="card"><h4>項目（≡をドラッグして並べ替え）・開始月</h4>
   <div id="items">${itemsBox()}</div>
   
@@ -278,6 +278,12 @@ function render(){
 }
 
 /* ---------- generic form ---------- */
+const moneyField=f=>f.t==='number'&&!['age','retire','years','delay'].includes(f.k);
+const moneyText=v=>v==null||v===''?'':String(v).replace(/\B(?=(\d{3})+(?!\d))/g,',');
+const moneyRaw=v=>String(v).replace(/,/g,'');
+document.addEventListener('focusin',e=>{if(e.target.matches('[data-money]'))e.target.value=moneyRaw(e.target.value)});
+document.addEventListener('focusout',e=>{if(e.target.matches('[data-money]')){const v=moneyRaw(e.target.value);if(/^-?\d+$/.test(v))e.target.value=moneyText(v)}});
+
 function openForm(title,fieldsFn,v,onSave,onDel){
   const draw=()=>{
     const fs=fieldsFn(v);
@@ -286,9 +292,9 @@ function openForm(title,fieldsFn,v,onSave,onDel){
       if(f.t==='seg')return`<div class="seg">${f.o.map(o=>`<button data-k="${f.k}" data-v="${o[0]}" class="${v[f.k]===o[0]?'on':''}">${o[1]}</button>`).join('')}</div>`;
       if(f.t==='sel')return`<label class="fl">${f.l}<select id="${id}">${f.o.map(o=>{const a=Array.isArray(o)?o:[o,o];return`<option value="${esc(a[0])}" ${String(a[0])===String(v[f.k])?'selected':''}>${esc(a[1])}</option>`}).join('')}</select></label>`;
       if(f.t==='chk')return`<label class="fl c"><input type="checkbox" id="${id}" ${v[f.k]?'checked':''}>${f.l}</label>`;
-      return`<label class="fl">${f.l}<input id="${id}" type="${f.t}" ${f.t==='number'?'inputmode="numeric"':''} value="${esc(v[f.k]==null?'':v[f.k])}"></label>`;
+      return`<label class="fl">${f.l}<input id="${id}" type="${moneyField(f)?'text':f.t}" ${f.t==='number'?'inputmode="numeric"':''} ${moneyField(f)?'data-money':''} value="${esc(moneyField(f)?moneyText(v[f.k]):v[f.k]==null?'':v[f.k])}"></label>`;
     }).join('')+`${v.copyFn?'<div class="btns"><button id="f_c0">当月にコピー</button><button id="f_c1">次月にコピー</button></div>':''}<div class="btns">${onDel?'<button id="f_del" class="danger">削除</button>':''}<button id="f_cancel">閉じる</button><button id="f_ok" class="pri">保存</button></div>`;
-    const collect=()=>fs.forEach(f=>{const e=$('#f_'+f.k);if(e)v[f.k]=f.t==='chk'?e.checked:f.t==='number'?(e.value===''?'':+e.value):e.value});
+    const collect=()=>fs.forEach(f=>{const e=$('#f_'+f.k);if(e)v[f.k]=f.t==='chk'?e.checked:f.t==='number'?(e.value===''?'':+(moneyField(f)?moneyRaw(e.value):e.value)):e.value});
     $('#sheet').querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{collect();v[b.dataset.k]=b.dataset.v;if(v.onSeg)v.onSeg(v);draw()});
     const it=$('#f_item');if(it&&v.type==='xfer')it.onchange=()=>{const c=$('#f_asExp');if(c)c.checked=it.value!=='引出し'};
     $('#f_cancel').onclick=close;
@@ -655,9 +661,9 @@ function renderImagePreview(out,info,lib,imageUrl){
     if(found.length===1)pick.value=found[0].id;
     cardName.value=source;
   }
-  const amountValid=r=>lib.readAmount(r.amount.value)!==null;
+  const amountValid=r=>lib.readAmount(moneyRaw(r.amount.value))!==null;
   const selected=()=>items.filter(r=>r.check.checked&&!r.check.disabled);
-  const getAmount=r=>lib.readAmount(r.amount.value);
+  const getAmount=r=>lib.readAmount(moneyRaw(r.amount.value));
   const refresh=()=>{
     const newCard=pick.value==='__new__';
     $('#img_new').hidden=!newCard;
@@ -700,7 +706,7 @@ function renderImagePreview(out,info,lib,imageUrl){
     div.innerHTML='<label class="fl c"><input type="checkbox" data-img-check> 明細 '+index+' を登録</label>'
       +'<small data-img-flag></small><div class="img_grid">'
       +'<label class="fl">利用日'+importOptionalBadge+'<input data-img-date type="date"></label>'
-      +'<label class="fl">金額（円）'+importOptionalBadge+'<input data-img-amount type="text" inputmode="decimal" maxlength="16"></label></div>'
+      +'<label class="fl">金額（円）'+importOptionalBadge+'<input data-img-amount data-money type="text" inputmode="decimal" maxlength="16"></label></div>'
       +'<label class="fl">店名・メモ'+importOptionalBadge+'<input data-img-shop type="text" maxlength="160"></label>'
       +'<label class="fl">費目<select data-img-cat data-import-category>'+importCats.options()+'</select></label>'+importCatButton
       +'<small data-img-raw></small>';
@@ -709,7 +715,7 @@ function renderImagePreview(out,info,lib,imageUrl){
     const r={data,check:g('check'),date:g('date'),amount:g('amount'),shop:g('shop'),cat:g('cat'),flag:g('flag'),manualDate:false,wasDup:false};
     items.push(r);
     r.shop.value=data.shop?.trim()||'';
-    r.amount.value=data.amount===null?'':String(data.amount);
+    r.amount.value=data.amount===null?'':moneyText(data.amount);
     r.cat.value=$('#img_category').value;
     r.date.value=data.date||lib.transactionDate(data.rawDate,ref.value);
     g('raw').textContent=[data.rawDate&&'画像の日付：'+data.rawDate,data.rawAmount&&'画像の金額：'+data.rawAmount,data.detail&&'画像の補足：'+data.detail].filter(Boolean).join(' ／ ');
@@ -977,7 +983,7 @@ document.addEventListener('click',e=>{
     const names=[...document.querySelectorAll('[data-an]')].map(i=>i.value.trim());
     if(names.some(n=>!n)||new Set(names).size!==names.length){toast('口座名は空欄・重複なしで入力してください');return}
     const mp={},init={};
-    S.accs.forEach((o,i)=>{mp[o]=names[i];init[names[i]]=+document.querySelector('[data-init="'+i+'"]').value||0});
+    S.accs.forEach((o,i)=>{mp[o]=names[i];init[names[i]]=+moneyRaw(document.querySelector('[data-init="'+i+'"]').value)||0});
     S.tx.forEach(t=>{t.acc=mp[t.acc]||t.acc;if(t.to)t.to=mp[t.to]||t.to});
     if(mp[S.ext])S.ext=mp[S.ext];
     S.cards.forEach(c=>{if(c.acc)c.acc=mp[c.acc]||c.acc});S.loans.forEach(l=>{if(l.acc)l.acc=mp[l.acc]||l.acc});

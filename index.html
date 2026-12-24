@@ -7,10 +7,10 @@
 <meta name="apple-mobile-web-app-title" content="家計簿">
 <title>家計簿</title>
 <style>
-:root{--bg:#f3f5f9;--card:#fff;--tx:#1c2430;--sub:#6b7686;--ac:#2f6fed;--line:#e3e7ee;--neg:#d6453d;--pos:#1f9d62;--hero:#2f6fed;
+:root{--bg:#f3f5f9;--card:#fff;--tx:#1c2430;--sub:#6b7686;--ac:#2f6fed;--line:#e3e7ee;--neg:#d6453d;--pos:#1f9d62;--hero:#2f6fed;color-scheme:light;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10141b;--card:#1a212c;--tx:#e8edf5;--sub:#93a0b3;--ac:#6c9bff;--line:#2a3342;--neg:#ff7a70;--pos:#4cd694;--hero:#2a4fa8;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#10141b;--card:#1a212c;--tx:#e8edf5;--sub:#93a0b3;--ac:#6c9bff;--line:#2a3342;--neg:#ff7a70;--pos:#4cd694;--hero:#2a4fa8;color-scheme:dark}
+@media(prefers-color-scheme:dark){:root:not([data-theme]),:root[data-theme="auto"]{--bg:#10141b;--card:#1a212c;--tx:#e8edf5;--sub:#93a0b3;--ac:#6c9bff;--line:#2a3342;--neg:#ff7a70;--pos:#4cd694;--hero:#2a4fa8;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#10141b;--card:#1a212c;--tx:#e8edf5;--sub:#93a0b3;--ac:#6c9bff;--line:#2a3342;--neg:#ff7a70;--pos:#4cd694;--hero:#2a4fa8;color-scheme:dark;--hero:#345d99;--pos:#4cd694;--req:#a8c5ff;--req-blank:#ffc084}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 -apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;padding:8px 14px 150px;max-width:560px;margin:0 auto}
@@ -54,7 +54,7 @@ textarea{width:100%;height:90px;border-radius:10px;border:1px solid var(--line);
 .img_grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}.img_row .fl{margin-bottom:8px}.img_source{margin-bottom:12px}.img_source img{display:block;width:min(100%,400px);height:auto;margin:8px auto;border-radius:8px}.img_source summary{cursor:pointer}#img_add{margin-top:10px}#img_commit:disabled{opacity:.55}
 /* Keep the required marker readable with or without color. */
 :root{--req:#285caf;--req-blank:#a44c04}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--req:#a8c5ff;--req-blank:#ffc084}}
+@media(prefers-color-scheme:dark){:root:not([data-theme]),:root[data-theme="auto"]{--req:#a8c5ff;--req-blank:#ffc084}}
 :root[data-theme="dark"]{--req:#a8c5ff;--req-blank:#ffc084}
 .import_badge{display:inline-block;margin-inline-start:.45em;padding:0 .4em;border:1px solid currentColor;border-radius:4px;color:var(--req);font-size:11px;font-weight:700;white-space:nowrap}
 .fl.import_required>input:not([type=checkbox]),.fl.import_required>select{border:2px solid var(--req);padding:9px}
@@ -67,6 +67,30 @@ textarea{width:100%;height:90px;border-radius:10px;border:1px solid var(--line);
 .import_hint{margin:4px 0 10px}
 .import_cat_add{display:block;margin:4px 0 10px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ac)}.import_cat_form{margin:0 0 10px}.import_cat_form p{margin:4px 0}.import_cat_status:empty{display:none}
 .csv_group summary{cursor:pointer;font-weight:600;margin-bottom:8px}.csv_group [data-csv-new][hidden]{display:none}#csv_commit:disabled{opacity:.55}
+ .income{color:var(--ac)}.daytot{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;gap:4px;font-size:12px}.daytot b{display:block;font-size:clamp(13px,4vw,20px)}.daygroup{padding:0 10px}.daygroup summary{display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px;align-items:center;padding:12px 0;cursor:pointer;border-bottom:1px solid var(--line);font-size:14px}.daygroup summary strong{font-size:22px}.daygroup summary small{font-size:11px;color:var(--sub)}.daygroup summary span{text-align:right}.daygroup .row span{min-width:0;overflow-wrap:anywhere}.daygroup .row b{white-space:nowrap}.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}.cal button{min-height:44px;border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:3px}.cal button.on{outline:2px solid var(--ac)}.cal small{display:block;min-height:12px;font-size:9px}.compare{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0;font-size:12px;overflow-wrap:anywhere}.compare>div{padding:6px;background:var(--bg);border:1px solid var(--line);border-radius:6px}.compare small{font-weight:bold}.tabs button{min-width:0}
+
+.compare{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:0 0 6px}.compare>div{min-width:0;font-size:13px}.compare-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:5px 0}.compare-status{font-size:13px}.row-config,.theme-picker select{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 12px;color:var(--tx)}.row-settings{padding:8px;background:var(--bg);border-radius:8px;margin-top:8px}.row-settings[hidden]{display:none}.row-settings .img_grid{grid-template-columns:1fr}.theme-picker{display:flex;align-items:center;justify-content:flex-end;gap:8px;font-size:13px;margin-bottom:10px}
+:root[data-theme="light"]{--bg:#f3f5f9;--card:#fff;--tx:#202936;--sub:#596575;--ac:#245bc4;--line:#dce2ea;--neg:#b62d36;color-scheme:light;--hero:#245bc4;--pos:#1f8055;--req:#285caf;--req-blank:#a44c04}:root[data-theme="light"] .income{color:#185eb1}
+:root[data-theme="dark"]{--bg:#202228;--card:#292c33;--tx:#f5f5f5;--sub:#b4bac5;--ac:#79b8ff;--line:#454954;--neg:#ff8585;color-scheme:dark;--hero:#345d99;--pos:#4cd694;--req:#a8c5ff;--req-blank:#ffc084}:root[data-theme="dark"] .income{color:#79b8ff}
+:root[data-theme="ocean"]{--bg:#e7f3fa;--card:#f8fcff;--tx:#17374c;--sub:#486579;--ac:#1765a1;--line:#bfd9e8;--neg:#b52e44;color-scheme:light;--hero:#1765a1;--pos:#21734f;--req:#185eb1;--req-blank:#a44c04}:root[data-theme="ocean"] .income{color:#185eb1}
+:root[data-theme="forest"]{--bg:#e9f2e9;--card:#f9fcf7;--tx:#263e30;--sub:#4c6855;--ac:#28644e;--line:#c8dbcb;--neg:#b33140;color-scheme:light;--hero:#28644e;--pos:#21734f;--req:#28644e;--req-blank:#a44c04}:root[data-theme="forest"] .income{color:#185eb1}
+:root[data-theme="rose"]{--bg:#f9eaf0;--card:#fff9fb;--tx:#4d293c;--sub:#79596b;--ac:#8b3974;--line:#e9c9d9;--neg:#b32642;color-scheme:light;--hero:#8b3974;--pos:#21734f;--req:#8b3974;--req-blank:#a44c04}:root[data-theme="rose"] .income{color:#185eb1}
+
+/* V5: refined finance interface; existing theme and data logic retained */
+:root{--ink-on-ac:#fff;--shadow:0 5px 22px rgba(20,35,60,.055);--hero-end:#172b51}
+:root[data-theme="dark"]{--ink-on-ac:#142237;--shadow:0 5px 22px #0002;--hero-end:#18253d}
+:root[data-theme="ocean"]{--hero-end:#103b60}
+:root[data-theme="forest"]{--hero-end:#153d32}
+:root[data-theme="rose"]{--hero-end:#50243f}
+@media(prefers-color-scheme:dark){:root[data-theme="auto"]{--ink-on-ac:#101b30;--shadow:0 5px 22px #0002}}
+body{padding:12px 14px 155px;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+.app-heading{display:flex;align-items:center;gap:10px;margin:6px 2px 20px}.app-mark{width:38px;height:38px;border-radius:12px;background:var(--hero);color:white;display:grid;place-items:center}.app-heading strong{display:block;font-size:19px;letter-spacing:.06em}.app-heading small{display:block;color:var(--sub);font-size:10px;letter-spacing:.16em}.app-heading .section-name{margin-left:auto;color:var(--sub);font-size:12px}
+.mn{margin:0 0 14px}.mn b{font-size:19px;font-weight:700}.mn button{display:grid;place-items:center;border-radius:13px;height:42px;box-shadow:var(--shadow)}
+.hero{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(125deg,var(--hero),var(--hero-end));border-radius:24px;padding:23px 20px;margin-bottom:16px;box-shadow:0 9px 24px #14274622}.hero:after{content:"";position:absolute;z-index:-1;right:-40px;top:-65px;width:210px;height:210px;border:1px solid #ffffff28;border-radius:50%;box-shadow:0 0 0 24px #ffffff0b,0 0 0 48px #ffffff08}.hero b{display:block;font-size:clamp(27px,8vw,38px);letter-spacing:-.035em;overflow-wrap:anywhere;margin:5px 0 8px}.hero small{font-size:12px}
+.card{border-radius:20px;padding:16px;margin-bottom:14px;box-shadow:var(--shadow)}.card h4{font-size:14px;color:var(--tx);font-weight:700;letter-spacing:.04em;margin-bottom:12px}.grid{gap:9px;grid-template-columns:repeat(2,minmax(0,1fr))}.grid div{padding:12px;border-radius:13px;overflow-wrap:anywhere}.grid b{font-size:clamp(14px,4.2vw,18px)}.row{padding:12px 0}.row b{font-weight:700}.bar{height:7px}.bar i{border-radius:6px}
+.tabs{left:50%;right:auto;transform:translateX(-50%);width:calc(100% - 20px);max-width:540px;bottom:calc(8px + env(safe-area-inset-bottom,0px));padding:6px 4px;border:1px solid var(--line);border-radius:22px;box-shadow:0 8px 30px #0002}.tabs button{margin:0 2px;border-radius:15px;padding:8px 0;font-size:11px}.tabs button.on{background:var(--bg)}.tabs span{display:flex;justify-content:center;margin-bottom:4px}.tabs svg{width:23px;height:23px}.fab{bottom:calc(92px + env(safe-area-inset-bottom,0px));right:max(18px,calc((100vw - 530px)/2));border-radius:19px;color:var(--ink-on-ac);box-shadow:0 7px 20px #0003}
+.seg{background:var(--card);padding:4px;border:1px solid var(--line);border-radius:15px}.seg button{border:0;border-radius:11px;background:transparent}.seg button.on,.btns .pri{color:var(--ink-on-ac)}.btn,.btns button,.fl input:not([type=checkbox]),.fl select,.row-config{border-radius:13px}.btn{font-weight:600}.daytot{padding:16px 8px}.daygroup{padding:0 13px}.daygroup summary{padding:13px 0}.daygroup:not([open]) summary{border-bottom:0}.daygroup summary strong{letter-spacing:-.04em}.cal button{border-radius:11px}.compare>div{border-radius:10px;padding:9px}.pdf_row{border-radius:15px;padding:10px}.row-settings{border-radius:12px}.theme-picker{flex-wrap:wrap;justify-content:space-between}.theme-picker select{max-width:100%}#sheet{border-radius:26px 26px 0 0}.ov{backdrop-filter:blur(4px)}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--ac);outline-offset:2px}button:active{opacity:.8}.danger{color:var(--neg)}
+@media(max-width:360px){body{padding-left:9px;padding-right:9px}.card{padding:12px}.daygroup{padding:0 9px}.tabs button{font-size:10px}.compare>div{padding:6px}}
 </style>
 </head>
 <body>
@@ -156,20 +180,26 @@ function home(){
   ${cardHtml}<div class="card"><h4>ローン</h4><div class="row"><span>今月の返済額<small>支出に自動で計上されます</small></span><b>${yen(plan)}</b></div></div>
   <div class="card"><h4>支出の内訳</h4>${cats.length?pie(cats)+cats.slice(0,0).map(([k,v])=>`<div style="margin-bottom:8px"><div class="row" style="padding:0;border:0"><span>${esc(k)}</span><span>${yen(v)}</span></div><div class="bar"><i style="width:${v/mx*100}%"></i></div></div>`).join(''):'<span class="note">データがありません</span>'}</div>`;
 }
+const detailThemes=[['auto','端末設定'],['light','ライト'],['dark','ダーク'],['ocean','オーシャン'],['forest','フォレスト'],['rose','ローズ']];
+let detailTheme='auto';try{detailTheme=localStorage.getItem(KEY+'-app-theme')||localStorage.getItem(KEY+'-detail-theme')||'auto'}catch(e){}
+if(!detailThemes.some(([v])=>v===detailTheme))detailTheme='auto';
+function applyTheme(){document.documentElement.dataset.theme=detailTheme;}
+applyTheme();
+let listMode='days',selectedDay='',collapsed=new Set();
 function list(){
-  const t=S.tx.filter(x=>x.m===cur);
-  const grp=[['inc','収入'],['exp','支出'],['xfer','口座振替']];
-  let h=monthNav()+'<button class="btn" id="open_pdf">カード明細PDFを取り込む</button><button class="btn" id="open_img">カード明細画像を取り込む</button><button class="btn" id="open_csv">PayPayのCSVを取り込む</button>'+(flt?`<div class="card"><div class="row" style="border:0;padding:0"><span>絞り込み：<b>${flt==='inc'?'収入':'支出'}</b></span><button class="addi" id="fclr" style="padding:8px 14px">解除</button></div></div>`:'');
-  if(!t.length){
-    const pv=mf(mi(cur)-1);
-    h+=`<div class="card"><p class="note">この月の記録はまだありません。</p>${S.tx.some(x=>x.m===pv)?`<button class="btn" id="cp">${ml(pv)}の内容をコピー</button>`:''}</div>`;
+  const t=S.tx.filter(x=>x.m===cur&&(!flt||(flt==='inc'?x.type==='inc':x.type==='exp'||x.asExp)));
+  const q=calc(cur), groups=new Map();
+  for(const x of t){const d=x.d||x.m+'-01';if(!groups.has(d))groups.set(d,[]);groups.get(d).push(x)}
+  const sums=rows=>[rows.filter(x=>x.type==='inc').reduce((n,x)=>n+Number(x.amt),0),rows.filter(x=>x.type==='exp'||x.type==='xfer'&&x.asExp).reduce((n,x)=>n+Number(x.amt),0)];
+  let h=monthNav()+`<div class="seg"><button data-mode="days" class="${listMode==='days'?'on':''}">日付別明細</button><button data-mode="calendar" class="${listMode==='calendar'?'on':''}">カレンダー</button></div><div class="card daytot"><div>収入<b class="income">${yen(q.inc)}</b></div><div>支出<b class="neg">${yen(q.exp)}</b></div><div>収支合計<b>${yen(q.inc-q.exp)}</b></div></div>`;
+  if(flt)h+=`<div class="card">絞り込み：${flt==='inc'?'収入':'支出'} <button id="fclr">解除</button></div>`;
+  if(listMode==='calendar'){
+    const y=+cur.slice(0,4),m=+cur.slice(5),first=new Date(y,m-1,1).getDay(),n=new Date(y,m,0).getDate();
+    h+='<div class="card"><div class="cal">'+['日','月','火','水','木','金','土'].map(w=>`<span>${w}</span>`).join('')+'<span></span>'.repeat(first)+Array.from({length:n},(_,i)=>{const d=cur+'-'+String(i+1).padStart(2,'0'),r=groups.get(d)||[];return `<button data-day="${d}" class="${selectedDay===d?'on':''}">${i+1}<small>${r.some(x=>x.type==='inc')?'<i class="income">●</i>':''}${r.some(x=>x.type==='exp'||x.asExp)?'<i class="neg">●</i>':''}${r.some(x=>x.type==='xfer'&&!x.asExp)?'◆':''}</small></button>`}).join('')+'</div><p class="note">青：収入　赤：支出　◆：振替</p><button class="btn" data-day="">全日表示</button></div>';
   }
-  grp.forEach(([k,lb])=>{
-    const r=t.filter(x=>x.type===k&&(!flt||(flt==='inc'?k==='inc':(k==='exp'||x.asExp)))).sort((a,b)=>(a.d||a.m+'-01').localeCompare(b.d||b.m+'-01'));if(!r.length)return;
-    h+=`<div class="card"><h4>${lb}　${yen(r.reduce((s,x)=>s+x.amt,0))}</h4>`+r.map(x=>
-      `<div class="row" data-e="${x.id}"><span>${esc(x.item)}<small>${x.d?(+x.d.slice(5,7))+'/'+(+x.d.slice(8))+'　':''}${k==='xfer'?esc(x.acc)+' → '+esc(x.to):esc(accName(x.acc))}${x.note?'　'+esc(x.note):''}${x.dueDate?'　引落 '+esc(pdfDate(x.dueDate)):''}</small></span><b class="${k==='inc'?'pos':''}">${yen(x.amt)}</b></div>`).join('')+'</div>';
-  });
-  if(flt!=='inc'){const ls=S.loans.map(l=>({l,q:loanInfo(l,cur)})).filter(x=>x.q.active);
+  for(const [d,r] of [...groups].sort((a,b)=>b[0].localeCompare(a[0]))){if(selectedDay&&d!==selectedDay)continue;const [inc,exp]=sums(r),w=new Date(d+'T12:00:00').getDay();h+=`<details class="card daygroup" data-group="${esc(d)}" ${!collapsed.has(d)||selectedDay===d?'open':''}><summary><strong>${esc(d.slice(8))} <small>${'日月火水木金土'[w]}曜</small></strong><span class="income">${yen(inc)}</span><span class="neg">${yen(exp)}</span></summary>`+r.map(x=>`<div class="row" data-e="${esc(x.id)}"><span><small>${esc(x.item)}</small>${esc(x.note||x.item)}<small>${x.type==='xfer'?esc(x.acc)+' → '+esc(x.to):esc(accName(x.acc))}${x.dueDate?'　引落 '+esc(pdfDate(x.dueDate)):''}</small></span><b class="${x.type==='inc'?'income':x.type==='exp'||x.asExp?'neg':''}">${yen(x.amt)}</b></div>`).join('')+'</details>'}
+  if(!t.length||selectedDay&&!groups.has(selectedDay))h+='<div class="card note">明細はありません。</div>';if(!t.length&&S.tx.some(x=>x.m===mf(mi(cur)-1)))h+='<button class="btn" id="cp">前月の内容をコピー</button>';
+  if(flt!=='inc'&&!selectedDay){const ls=S.loans.map(l=>({l,q:loanInfo(l,cur)})).filter(x=>x.q.active);
     if(ls.length)h+=`<div class="card"><h4>ローン（自動計上）　${yen(ls.reduce((s,x)=>s+x.q.mo,0))}</h4>`+ls.map(x=>`<div class="row"><span>${esc(x.l.name)}<small>${x.q.paid}／${x.q.n}回</small></span><b>${yen(x.q.mo)}</b></div>`).join('')+'</div>'}
   if(!flt)h+='<div class="card"><h4>コピー</h4><div class="btns"><button id="cpPrev">前月から当月へ</button><button id="cpNext">当月から次月へ</button></div></div>';
   return h;
@@ -184,7 +214,7 @@ function loans(){
 }
 function cardSet(){return`<div class="card"><h4>カード</h4>`+(S.cards.length?S.cards.map(cd=>`<div class="row" data-c="${cd.id}"><span>${esc(cd.name)}<small>${DL[cd.delay]}払い${cd.acc?'・引落 '+esc(cd.acc):''}</small></span><span class="note">編集</span></div>`).join(''):'<p class="note">カードはまだありません</p>')+`<button class="btn" id="addcard" style="margin-top:8px">＋ カードを追加</button><p class="note">カードで支払った支出は使用月の支出として集計します。引落口座を設定すると、支払い月にその口座の残高から引かれます。</p></div>`}
 function settings(){
-  return`<div class="card"><h4>口座名と開始残高（${ml(S.start)}の前）</h4><div class="ar note"><span style="flex:1">口座名</span><span style="flex:1">開始残高</span></div>`+S.accs.map((a,i)=>`<div class="ar"><input data-an="${i}" value="${esc(a)}"><input type="number" inputmode="numeric" data-init="${i}" value="${+S.init[a]||0}"></div>`).join('')+`<p class="note">名前を変えると、過去の明細も新しい名前に切り替わります。「${esc(S.ext)}」は残金の合計に含まれない口座です。</p></div>
+  return`<div class="card"><h4>表示設定</h4><label class="theme-picker">アプリ全体の配色 <select id="app_theme">${detailThemes.map(([v,l])=>`<option value="${v}" ${detailTheme===v?'selected':''}>${l}</option>`).join('')}</select></label><p class="note">全画面に反映し、この端末に自動保存します。</p></div><div class="card"><h4>口座名と開始残高（${ml(S.start)}の前）</h4><div class="ar note"><span style="flex:1">口座名</span><span style="flex:1">開始残高</span></div>`+S.accs.map((a,i)=>`<div class="ar"><input data-an="${i}" value="${esc(a)}"><input type="number" inputmode="numeric" data-init="${i}" value="${+S.init[a]||0}"></div>`).join('')+`<p class="note">名前を変えると、過去の明細も新しい名前に切り替わります。「${esc(S.ext)}」は残金の合計に含まれない口座です。</p></div>
   ${cardSet()}<div class="card"><h4>項目（≡をドラッグして並べ替え）・開始月</h4>
   <div id="items">${itemsBox()}</div>
   
@@ -196,12 +226,39 @@ function settings(){
   <button class="btn" id="bk_save">ファイルに保存</button><label class="btn" style="text-align:center">ファイルから読み込む<input type="file" id="bk_file" accept=".json,application/json" hidden></label><p class="note">下の欄は、コピー・貼り付けでの保存と復元に使います。</p><textarea id="bk"></textarea><div class="btns"><button id="bk_copy">コピー</button><button id="bk_load" class="pri">貼り付けて復元</button></div>
   <button class="btn danger" id="clr" style="margin-top:10px">すべての明細・ローンを削除</button><button class="btn danger" id="reset">初期データに戻す</button></div>`;
 }
+let importMonth='';
+function imports(){return `<div class="card"><h3>明細取り込み</h3><label class="fl">比較する支払い月度（任意）<input type="month" id="import_month" value="${esc(importMonth)}"></label><p class="note">未指定の場合は全月を比較します。重複防止のため、指定月以外の一致も除外候補になります。</p><p>前回取り込み：${S.lastImport?esc(new Date(S.lastImport).toLocaleString('ja-JP')):'記録なし'}</p><button class="btn" id="open_pdf">カード明細PDFを取り込む</button><button class="btn" id="open_img">カード明細画像を取り込む</button><button class="btn" id="open_csv">PayPayのCSVを取り込む</button></div>`}
+function payMonth(t){const c=S.cards.find(c=>'c:'+c.id===t.acc);return t.dueDate?t.dueDate.slice(0,7):c?mf(mi(t.m)+Number(c.delay||0)):t.m}
+function matches(acc,date,amount,month){return S.tx.filter(t=>t.type==='exp'&&t.acc===acc&&t.d===date&&Number(t.amt)===Number(amount)&&(!month||payMonth(t)===month))}
+function rowDestination(el,base){return el.closest('.pdf_row').querySelector('[data-row-dest]')?.value||base}
+function comparison(el,acc,date,amount,month,shop){
+ const parent=el.closest('.pdf_row');let box=parent.querySelector('.compare');
+ if(!box){
+  box=document.createElement('div');box.className='compare';parent.prepend(box);
+  const panel=document.createElement('div');panel.className='row-settings';panel.hidden=true;
+  const isCsv=!!parent.querySelector('[data-csv-row]'),isCard=!isCsv||!!parent.closest('[data-csv-group]')?.querySelector('[data-csv-delay]');
+  const destinations=isCsv?[...S.accs.filter(a=>a!==S.ext).map(a=>[a,a]),...S.cards.map(c=>['c:'+c.id,c.name])]:S.cards.map(c=>['c:'+c.id,c.name]);
+  panel.innerHTML='<label class="fl">登録先<select data-row-dest><option value="">一括設定・自動判定を使用</option>'+destinations.map(([v,l])=>'<option value="'+esc(v)+'">'+esc(l)+'</option>').join('')+'</select></label>';
+  const cat=parent.querySelector('select[data-import-category]');if(cat){const label=cat.closest('label'),add=label.nextElementSibling;panel.append(label);if(add?.matches('[data-import-cat-add]'))panel.append(add);}
+  if(parent.classList.contains('img_row')){for(const node of [...parent.children])if(node.matches('.img_grid,label.fl:not(.c),small[data-img-raw]'))panel.append(node);}
+  parent.append(panel);const button=document.createElement('button');button.type='button';button.className='row-config';button.textContent='設定';button.setAttribute('aria-expanded','false');button.onclick=()=>{panel.hidden=!panel.hidden;button.setAttribute('aria-expanded',String(!panel.hidden));};
+  const head=document.createElement('div');head.className='compare-head';const status=document.createElement('b');status.className='compare-status';head.append(status,button);parent.insertBefore(head,box.nextSibling);
+  const check=parent.querySelector('input[type=checkbox]');if(check){const label=check.closest('label');label.replaceChildren(check,document.createTextNode(' 取り込み対象'));}
+ }
+ acc=rowDestination(el,acc);const rows=matches(acc,date,amount,month||importMonth);const all=matches(acc,date,amount);rows.push(...all.filter(t=>!rows.includes(t)));
+ box.innerHTML='<div><small>既存登録</small>'+ (rows.length?rows.map(t=>`<div>${esc(t.d)}<br><b>${yen(t.amt)}</b><br>${esc(t.note||t.item)}<br>支払月：${esc(payMonth(t))}</div>`).join(''):'該当なし')+`</div><div><small>取り込み候補</small>${esc(date)}<br><b>${yen(amount||0)}</b><br>${esc(shop)}</div>`;
+ let destNote=parent.querySelector('.row-destination-note');if(!destNote){destNote=document.createElement('small');destNote.className='row-destination-note';parent.querySelector('.compare-head').after(destNote);}const cardName=S.cards.find(c=>'c:'+c.id===acc)?.name;destNote.textContent='登録先：'+(cardName||(S.accs.includes(acc)?acc:acc==='__skip__'?'取り込まない':'未設定'));
+ parent.querySelector('.compare-status').textContent=rows.length?'重複候補':'新規候補';return rows.length>0;
+}
+
+const navIcons={"home": "<path d=\"m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z\"/>", "list": "<rect x=\"5\" y=\"3\" width=\"14\" height=\"18\" rx=\"2\"/><path d=\"M9 8h6M9 12h6M9 16h4\"/>", "imports": "<path d=\"M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4\"/>", "loans": "<path d=\"m3 9 9-6 9 6H3zm2 3v6m7-6v6m7-6v6M3 21h18\"/>", "settings": "<circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2\"/>"};
+const uiIcon=k=>`<svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${navIcons[k]}</svg>`;
 function render(){
-  const v={home,list,loans,settings}[view]();
-  $('#app').innerHTML=v;
+  const v={home,list,loans,settings,imports}[view]();
+  $('#app').innerHTML=`<header class="app-heading"><div class="app-mark">${uiIcon('loans')}</div><div><strong>家計簿</strong><small>PERSONAL FINANCE</small></div><span class="section-name">${({home:'ホーム',list:'明細',imports:'取り込み',loans:'ローン',settings:'設定'})[view]}</span></header>`+v;applyTheme();if(view==='settings')$('#app_theme').onchange=e=>{detailTheme=e.target.value;applyTheme();try{localStorage.setItem(KEY+'-app-theme',detailTheme)}catch(e){toast('配色を保存できませんでした')}};
   $('#fab').style.display=(view==='home'||view==='list')?'block':'none';
-  $('#tabs').innerHTML=[['home','🏠','ホーム'],['list','📒','明細'],['loans','🏦','ローン'],['settings','⚙️','設定']].map(([k,i,l])=>`<button data-t="${k}" class="${view===k?'on':''}"><span>${i}</span>${l}</button>`).join('');
-  if(view==='settings')$('#bk').value=JSON.stringify(S);
+  $('#tabs').innerHTML=[['home','🏠','ホーム'],['list','📒','明細'],['imports','📥','取込'],['loans','🏦','ローン'],['settings','⚙️','設定']].map(([k,i,l])=>`<button data-t="${k}" class="${view===k?'on':''}"><span>${uiIcon(k)}</span>${l}</button>`).join('');
+  if(view==='settings')$('#bk').value=JSON.stringify(S);if(view==='imports')$('#import_month').onchange=e=>{importMonth=e.target.value};
 }
 
 /* ---------- generic form ---------- */
@@ -250,7 +307,7 @@ function editEntry(id){
     const ni=(v.newItem||'').trim();if(ni){const L=v.type==='inc'?S.inc:v.type==='exp'?S.exp:S.xi;if(!L.includes(ni))L.push(ni);v.item=ni}
     const dd=v.d||cur+'-01';const o={id:ex?ex.id:uid(),m:dd.slice(0,7),d:dd,type:v.type,item:v.item,amt:+v.amt,acc:v.acc,note:v.note};
     if(v.type==='xfer'){o.to=v.to;o.asExp=!!v.asExp}
-    if(ex){if(o.type!=='exp'||o.acc!==ex.acc||o.d!==ex.d){delete ex.dueDate;delete ex.importTime;}Object.assign(ex,o)}else S.tx.push(o);cur=o.m;
+    if(ex){if(o.type!=='exp'||o.acc!==ex.acc||o.d!==ex.d){delete ex.dueDate;delete ex.importTime;}Object.assign(ex,o)}else S.tx.push(o);cur=o.m;selectedDay='';
   },ex?()=>{S.tx=S.tx.filter(t=>t.id!==id)}:null);
 }
 function editLoan(id){
@@ -450,7 +507,7 @@ function renderPdfPreview(out,info){
     +(rak?'<br>楽天カードは新規の1回払いを取り込みます。分割・リボ、返金・調整、繰越分は登録しません。':'<br>請求額は確認用です。前月残高や手数料はここでは登録しません。')
     +'家計簿のカード引落集計には、登録した利用明細の合計が入ります。</p>'
     +(candidates.length?'<details class="card"><summary>登録対象外（'+candidates.length+'件）</summary>'+candidates.map(r=>'<div class="row"><span>'+pdfDate(r.date)+'　'+esc(r.shop)+'<small>'+esc(r.reason)+'</small></span></div>').join('')+'</details>':'')
-    +'<label class="fl import_required">カード'+importBadge+'<select id="pdf_card" required>'+opts([['','カードを選択'],...S.cards.map(c=>[c.id,c.name]),['__new__',name+'を新規作成']])+'</select></label>'
+    +'<label class="fl import_required">登録先を一括変更（カード）'+importBadge+'<select id="pdf_card" required>'+opts([['','カードを選択'],...S.cards.map(c=>[c.id,c.name]),['__new__',name+'を新規作成']])+'</select></label>'
     +'<label class="fl" id="pdf_account_label">新規カードの引落口座<select id="pdf_account">'+opts([['','設定しない'],...S.accs.filter(a=>a!==S.ext).map(a=>[a,a])])+'</select></label>'
     +'<label class="fl">費目を一括変更<select id="pdf_cat_all" data-import-category data-import-bulk="1">'+catOpts+'</select></label>'+importCatButton
     +'<div class="pdf_rows">'+info.rows.map((r,i)=>'<div class="pdf_row"><label><input type="checkbox" data-pdf-row="'+i+'"> <b>'+esc(r.shop)+'</b> '+yen(r.amount)+'</label><small>'+pdfDate(r.date)+' <span data-pdf-flag="'+i+'"></span></small><label class="fl">費目<select data-pdf-cat="'+i+'" aria-label="明細 '+(i+1)+' の費目" data-import-category>'+catOpts+'</select></label>'+importCatButton+'</div>').join('')+'</div>'
@@ -466,29 +523,30 @@ function renderPdfPreview(out,info){
     $('#pdf_selected').textContent='登録する明細：'+selected.length+'件 ／ '+yen(selected.reduce((n,r)=>n+r.amount,0));
     $('#pdf_commit').disabled=selected.length===0||!pick.value;
   };
-  const matchManual=r=>pick.value!=='__new__'&&S.tx.some(x=>!x.pdfKey&&x.type==='exp'&&x.acc==='c:'+pick.value&&x.d===r.date&&x.amt===r.amount&&(x.imageKey||[x.note,x.item].some(s=>pdfTextKey(s)===pdfTextKey(r.shop))));
-  const review=()=>{
+  const matchManual=(r,i)=>matches(rowDestination(flags[i],'c:'+pick.value),r.date,r.amount).length>0;
+  const review=(event)=>{
     account.hidden=pick.value!=='__new__';
     info.rows.forEach((r,i)=>{
-      const exact=isDupExact(r), possible=!exact&&matchManual(r);
-      rowboxes[i].disabled=exact;rowboxes[i].checked=!exact&&!possible;
-      flags[i].textContent=exact?'登録済み':possible?'同じカード・利用日・金額の明細あり（別取引なら選択可）':'';
+      comparison(flags[i],'c:'+pick.value,r.date,r.amount,'',r.shop);
+      const exact=isDupExact(r), possible=!exact&&matchManual(r,i);
+      rowboxes[i].disabled=exact;if(!event?.target?.matches('[data-row-dest]')||event.target.closest('.pdf_row')===flags[i].closest('.pdf_row'))rowboxes[i].checked=!exact&&!possible;
+      if(exact)flags[i].closest('.pdf_row').querySelector('.compare-status').textContent='登録済み';flags[i].textContent=exact?'登録済み':possible?'同じカード・利用日・金額の明細あり（別取引なら選択可）':'';
     });summary();
   };
-  pick.onchange=review;
+  pick.onchange=()=>{out.querySelectorAll('[data-row-dest]').forEach(el=>el.value='');review();};out.addEventListener('change',e=>{if(e.target.matches('[data-row-dest]'))review(e)});
   $('#pdf_cat_all').onchange=e=>{for(const sel of catsels)sel.value=e.target.value};
   rowboxes.forEach(b=>b.onchange=summary);review();
   $('#pdf_commit').onclick=()=>{
-    const selected=info.rows.flatMap((r,i)=>rowboxes[i].checked&&!rowboxes[i].disabled&&!isDupExact(r)?[[r,catsels[i].value]]:[]);
+    const selected=info.rows.flatMap((r,i)=>rowboxes[i].checked&&!rowboxes[i].disabled&&!isDupExact(r)?[[r,catsels[i].value,rowDestination(flags[i],'')]]:[]);
     if(!selected.length){review();return}
     const old=S.cards.find(c=>c.id===pick.value);
     if(!old&&pick.value!=='__new__'){toast('選んだカードがありません');return;}
     if(!old&&S.cards.some(c=>pdfTextKey(c.name)===pdfTextKey(name))){toast('すでにある同名のカードを選んでください');return;}
     const card=old||{id:uid(),name,delay:1,acc:$('#pdf_account').value};
-    const entries=selected.map(([r,item])=>({id:uid(),m:r.date.slice(0,7),d:r.date,type:'exp',item,amt:r.amount,acc:'c:'+card.id,note:r.shop,dueDate:info.due,pdfKey:r.importKey}));
-    const next={...S,cards:old?S.cards:[...S.cards,card],exp:[...new Set([...S.exp,...entries.map(r=>r.item)])],tx:[...S.tx,...entries]};
+    const entries=selected.map(([r,item,dest])=>({id:uid(),m:r.date.slice(0,7),d:r.date,type:'exp',item,amt:r.amount,acc:dest||'c:'+card.id,note:r.shop,dueDate:info.due,pdfKey:r.importKey}));
+    const next={...S,lastImport:new Date().toISOString(),cards:old?S.cards:[...S.cards,card],exp:[...new Set([...S.exp,...entries.map(r=>r.item)])],tx:[...S.tx,...entries]};
     try{localStorage.setItem(KEY,JSON.stringify(next))}catch(e){$('#pdf_selected').textContent='保存できませんでした。既存の明細は変更していません。';return}
-    S=next;cur=entries.reduce((m,r)=>r.m>m?r.m:m,entries[0].m);view='list';flt=null;
+    S=next;cur=entries.reduce((m,r)=>r.m>m?r.m:m,entries[0].m);view='list';flt=null;selectedDay='';
     ++pdfReadToken;close();render();window.scrollTo(0,0);toast(entries.length+'件を登録しました');
   };
 }
@@ -553,7 +611,7 @@ function renderImagePreview(out,info,lib,imageUrl){
     +'<p class="note">OCRは誤認識することがあります。「元の画像を見る」で利用日・店名・金額を照合してください。</p>'
     +'<details class="img_source"><summary>元の画像を見る</summary><img id="img_original" alt="取り込む元のスクリーンショット"></details>'
     +(explicit?'<input id="img_ref" type="hidden">':'<label class="fl import_required">スクリーンショットの撮影日'+importBadge+'<input type="date" id="img_ref" required></label><p class="note">撮影日から「○日前」と年のない日付を変換します。</p>')
-    +'<label class="fl import_required">カード'+importBadge+'<select id="img_card" required>'+opts([['','カードを選択'],...S.cards.map(c=>[c.id,c.name]),['__new__','新しいカードを作る']])+'</select></label>'
+    +'<label class="fl import_required">登録先を一括変更（カード）'+importBadge+'<select id="img_card" required>'+opts([['','カードを選択'],...S.cards.map(c=>[c.id,c.name]),['__new__','新しいカードを作る']])+'</select></label>'
     +'<div id="img_new" hidden><label class="fl">カード名'+importOptionalBadge+'<input id="img_card_name" type="text" maxlength="64"></label>'
     +'<label class="fl">引落口座<select id="img_acc">'+opts([['','設定しない'],...S.accs.filter(a=>a!==S.ext).map(a=>[a,a])])+'</select></label>'
     +'<label class="fl">引落月の設定<select id="img_delay">'+opts([['0','当月'],['1','翌月'],['2','翌々月']])+'</select></label></div>'
@@ -590,9 +648,10 @@ function renderImagePreview(out,info,lib,imageUrl){
     markImportRequired(cardName,newCard,!cardName.value.trim());
     markImportRequired(confirm,true,!confirm.checked);
     for(const r of items){
-      const exact=hasKey(r.data.imageKey), duplicate=!exact&&!!r.date.value&&amountValid(r)&&candidate(r);
+      const found=comparison(r.flag,'c:'+pick.value,r.date.value,getAmount(r),'',r.shop.value);
+      const exact=hasKey(r.data.imageKey), duplicate=!exact&&!!r.date.value&&amountValid(r)&&found;
       r.check.disabled=exact;
-      const dupKey=duplicate?[pick.value,r.date.value,getAmount(r),when(r)].join('|'):'';
+      const dupKey=duplicate?[rowDestination(r.flag,'c:'+pick.value),r.date.value,getAmount(r),when(r)].join('|'):'';
       if(exact||dupKey&&dupKey!==r.wasDup)r.check.checked=false;
       r.wasDup=dupKey;
       const required=r.check.checked&&!r.check.disabled;
@@ -604,7 +663,7 @@ function renderImagePreview(out,info,lib,imageUrl){
       else if(duplicate)hints.push('重複候補：同じカード・日付・金額の登録あり（別取引なら選択可）');
       if(!r.shop.value.trim()||!r.date.value||!amountValid(r))hints.push('不足している項目を確認');
       if(/(?:\.{2,}|[…‥])/.test(r.shop.value))hints.push('省略名。必要なら修正');
-      r.flag.textContent=hints.join('／');
+      if(exact)r.flag.closest('.pdf_row').querySelector('.compare-status').textContent='登録済み';r.flag.textContent=hints.join('／');
     }
     const rows=selected(), bad=rows.some(r=>!r.date.value||!r.shop.value.trim()||!amountValid(r));
     const after=rows.some(r=>r.date.value>ref.value&&!!ref.value);
@@ -646,19 +705,19 @@ function renderImagePreview(out,info,lib,imageUrl){
     for(const r of items)if(!r.manualDate)r.date.value=lib.transactionDate(r.data.rawDate,ref.value);
     changed();
   };
-  for(const el of [pick,due,$('#img_acc'),$('#img_delay'),$('#img_card_name')])el.oninput=changed;
+  for(const el of [due,$('#img_acc'),$('#img_delay'),$('#img_card_name')])el.oninput=changed;pick.oninput=()=>{out.querySelectorAll('[data-row-dest]').forEach(el=>el.value='');changed();};
   $('#img_category').onchange=e=>{for(const r of items)r.cat.value=e.target.value;changed();};
   confirm.onchange=refresh;
-  $('#img_add').onclick=()=>{if(items.length<60){add({shop:'',rawDate:'',rawAmount:'',amount:null,imageKey:''});changed();items.at(-1).shop.focus();}};
+  $('#img_add').onclick=()=>{if(items.length<60){add({shop:'',rawDate:'',rawAmount:'',amount:null,imageKey:''});changed();items.at(-1).shop.closest('.pdf_row').querySelector('.row-config').click();items.at(-1).shop.focus();}};
   $('#img_commit').onclick=()=>{
     refresh();if($('#img_commit').disabled)return;
     const rows=selected();
     const old=currentCard();
     const card=old||{id:uid(),name:$('#img_card_name').value.trim(),delay:+$('#img_delay').value,acc:$('#img_acc').value};
-    const entries=rows.map(r=>({id:uid(),m:r.date.value.slice(0,7),d:r.date.value,type:'exp',item:r.cat.value,amt:getAmount(r),acc:'c:'+card.id,note:r.shop.value.trim(),...(due.value?{dueDate:due.value}:{}),...(r.data.imageKey?{imageKey:r.data.imageKey}:{}),...(when(r)?{importTime:when(r)}:{})}));
-    const next={...S,cards:old?S.cards:[...S.cards,card],exp:[...new Set([...S.exp,...entries.map(x=>x.item)])],tx:[...S.tx,...entries]};
+    const entries=rows.map(r=>({id:uid(),m:r.date.value.slice(0,7),d:r.date.value,type:'exp',item:r.cat.value,amt:getAmount(r),acc:rowDestination(r.flag,'c:'+card.id),note:r.shop.value.trim(),...(due.value?{dueDate:due.value}:{}),...(r.data.imageKey?{imageKey:r.data.imageKey}:{}),...(when(r)?{importTime:when(r)}:{})}));
+    const next={...S,lastImport:new Date().toISOString(),cards:old?S.cards:[...S.cards,card],exp:[...new Set([...S.exp,...entries.map(x=>x.item)])],tx:[...S.tx,...entries]};
     try{localStorage.setItem(KEY,JSON.stringify(next))}catch(e){$('#img_review').textContent='保存できませんでした。既存の明細は変更していません。';return}
-    S=next;cur=entries.reduce((m,r)=>r.m>m?r.m:m,entries[0].m);view='list';flt=null;
+    S=next;cur=entries.reduce((m,r)=>r.m>m?r.m:m,entries[0].m);view='list';flt=null;selectedDay='';
     close();render();window.scrollTo(0,0);toast(entries.length+'件を登録しました');
   };
   refresh();
@@ -791,12 +850,13 @@ function drawPayPayReview(out,rows){
   const showAmount=r=>r.eligible?yen(r.amount):(r.out?'出金 '+yen(r.out):'入金 '+yen(r.incoming));
   out.innerHTML='<p><b>全'+rows.length+'件／支出・返金'+eligible.length+'件</b></p>'
     +'<p class="note">支払いと請求書払いは支出、返金はマイナス支出として登録します。チャージ・投資・ポイント獲得は対象外です。カードの引落月は選んだカードの設定に従います。</p>'
+    +'<label class="fl">登録先を一括変更<select id="csv_dest_all">'+listOpt([['','支払い方法から自動判定'],...S.accs.filter(a=>a!==S.ext).map(a=>[a,a]),...S.cards.map(c=>['c:'+c.id,c.name])])+'</select></label><p class="note">登録先・費目は各明細の設定から個別に変更できます。未登録の口座・カードは設定画面で追加してください。</p>'
     +'<label class="fl">費目を一括変更<select id="csv_all" data-import-category data-import-bulk="1">'+catOpts+'</select></label>'+importCatButton
     +groupList.map(g=>{
       const opts=g.card?S.cards.map(c=>['c:'+c.id,c.name]):S.accs.filter(a=>a!==S.ext).map(a=>[a,a]);
       const excludedGroup=g.rows.every(r=>stored.has(r.csvKey));
       return '<details class="card csv_group" open data-csv-group="'+g.index+'"><summary>'+esc(g.method)+'（'+g.rows.length+'件）</summary>'
-      +'<label class="fl">登録先'+importOptionalBadge+'<select data-csv-target>'+listOpt([['',''+(g.card?'カードを選択':'口座を選択')],...opts,['__new__',g.card?'カードを新規作成':'口座を新規作成'],['__skip__','この方法は取り込まない']])+'</select></label>'
+      +'<label class="fl" hidden style="display:none">登録先'+importOptionalBadge+'<select data-csv-target>'+listOpt([['',''+(g.card?'カードを選択':'口座を選択')],...opts,['__new__',g.card?'カードを新規作成':'口座を新規作成'],['__skip__','この方法は取り込まない']])+'</select></label>'
       +'<div data-csv-new hidden><label class="fl">'+(g.card?'新しいカード名':'新しい口座名')+importOptionalBadge+'<input type="text" maxlength="60" data-csv-name></label>'
       +(g.card?'<label class="fl">支払い月'+importOptionalBadge+'<select data-csv-delay><option value="">選択してください</option><option value="0">当月</option><option value="1">翌月</option><option value="2">翌々月</option></select></label><p class="note">新しいカードの引落口座は自動で設定しません。</p>':'<p class="note">開始残高は0円です。チャージは含めないため、必要なら後で設定や振替で調整してください。</p>')+'</div>'
       +'<div class="pdf_rows">'+g.rows.map(r=>'<div class="pdf_row"><label><input type="checkbox" data-csv-row="'+r.index+'"'+(excludedGroup?' disabled':'')+'> <b>'+esc(r.shop)+'</b> '+showAmount(r)+'</label><small>'+esc(r.date)+'　'+esc(r.label)+' <span data-csv-flag></span></small><label class="fl">費目<select data-csv-cat data-import-category>'+catOpts+'</select></label>'+importCatButton+'</div>').join('')+'</div></details>';
@@ -817,6 +877,7 @@ function drawPayPayReview(out,rows){
     }else{
       const exact=S.cards.find(c=>compact(c.name)===compact(g.method));if(exact)group.target.value='c:'+exact.id;
     }
+    group.autoTarget=group.target.value;
     group.rows=[...box.querySelectorAll('[data-csv-row]')].map(check=>{
       const r=byIndex.get(+check.dataset.csvRow),div=check.closest('.pdf_row');check.checked=!stored.has(r.csvKey);
       return {r,check,cat:div.querySelector('[data-csv-cat]'),flag:div.querySelector('[data-csv-flag]'),manual:false};
@@ -827,30 +888,20 @@ function drawPayPayReview(out,rows){
     let error='',count=0,sum=0;
     const allExisting=new Set([...S.cards.map(x=>x.name),...S.accs].map(compact)),created=new Set();
     for(const g of ops){
-      const dest=g.target.value,isNew=dest==='__new__',skip=dest==='__skip__';g.newbox.hidden=!isNew;
+      const dest=$('#csv_dest_all').value||g.autoTarget;g.newbox.hidden=true;
       for(const x of g.rows){
         const exact=stored.has(x.r.csvKey);
-        const manual=!exact&&dest&&!isNew&&!skip&&S.tx.some(t=>t.acc===dest&&t.type==='exp'&&t.d===x.r.date&&t.amt===x.r.amount&&(!t.importTime||!x.r.importTime||t.importTime===x.r.importTime));
-        if(exact||manual&&!x.manual)x.check.checked=false;
-        x.manual=manual;
-        x.check.disabled=exact||skip;
-        x.flag.textContent=exact?'取引番号が登録済み':manual?'同じ日・金額の明細あり（別の取引ならチェック可）':'';
+        const found=comparison(x.flag,dest,x.r.date,x.r.amount,'',x.r.shop);
+        const effective=rowDestination(x.flag,dest);const manual=!exact&&!!effective&&found;
+        if(exact||manual&&x.manual!==effective)x.check.checked=false;else if(!exact&&!manual&&x.manual)x.check.checked=true;
+        x.manual=manual?effective:false;
+        x.check.disabled=exact;
+        if(exact)x.flag.closest('.pdf_row').querySelector('.compare-status').textContent='登録済み';x.flag.textContent=exact?'取引番号が登録済み':manual?'同じ日・金額の明細あり（別の取引ならチェック可）':'';
       }
       const active=g.rows.filter(x=>x.check.checked&&!x.check.disabled);
-      const required=active.length>0;
-      markImportRequired(g.target,required,!dest);
-      markImportRequired(g.name,required&&isNew,!g.name.value.trim());
-      markImportRequired(g.delay,required&&isNew,!g.delay?.value);
       if(!active.length)continue;
       count+=active.length;sum+=active.reduce((n,x)=>n+x.r.amount,0);
-      if(!dest){error||='登録先を選択してください。';continue;}
-      if(isNew){
-        const nm=compact(g.name.value);
-        if(!nm){error||='新しいカード・口座名を入力してください。';continue;}
-        if(allExisting.has(nm)||created.has(nm)||/^(?:c:|__)/.test(nm)){error||='重複していないカード・口座名を入力してください。';continue;}
-        if(g.card&&!g.delay.value){error||='新しいカードの支払い月を選択してください。';continue;}
-        created.add(nm);
-      }
+      if(active.some(x=>!rowDestination(x.flag,dest)))error||='登録先を一括設定するか、各明細の設定から選択してください。';
     }
     markImportRequired(confirm,true,!confirm.checked);
     $('#csv_review').textContent='登録する明細：'+count+'件 ／ 差し引き '+yen(sum)+(error?'　'+error:'');
@@ -860,6 +911,7 @@ function drawPayPayReview(out,rows){
   for(const g of ops){
     g.box.oninput=change;
   }
+  $('#csv_dest_all').onchange=()=>{out.querySelectorAll('[data-row-dest]').forEach(el=>el.value='');change();};
   $('#csv_all').onchange=e=>{for(const g of ops)for(const x of g.rows)x.cat.value=e.target.value;change();};
   confirm.onchange=refresh;
   $('#csv_commit').onclick=()=>{
@@ -869,18 +921,13 @@ function drawPayPayReview(out,rows){
     for(const g of ops){
       const chosen=g.rows.filter(x=>x.check.checked&&!x.check.disabled);
       if(!chosen.length)continue;
-      let dest=g.target.value;
-      if(dest==='__new__'){
-        const name=g.name.value.trim();
-        if(g.card){const card={name,id:uid(),acc:'',delay:+g.delay.value};cards.push(card);dest='c:'+card.id;}
-        else{accounts.push(name);Object.defineProperty(init,name,{value:0,writable:true,enumerable:true,configurable:true});dest=name;}
-      }
-      for(const x of chosen)entries.push({id:uid(),m:x.r.date.slice(0,7),d:x.r.date,type:'exp',item:x.cat.value,amt:x.r.amount,acc:dest,note:x.r.shop,csvKey:x.r.csvKey,...(x.r.importTime?{importTime:x.r.importTime}:{})});
+      const dest=$('#csv_dest_all').value||g.autoTarget;
+      for(const x of chosen)entries.push({id:uid(),m:x.r.date.slice(0,7),d:x.r.date,type:'exp',item:x.cat.value,amt:x.r.amount,acc:rowDestination(x.flag,dest),note:x.r.shop,csvKey:x.r.csvKey,...(x.r.importTime?{importTime:x.r.importTime}:{})});
     }
-    const next={...S,cards,accs:accounts,init,exp:[...new Set([...S.exp,...entries.map(x=>x.item)])],tx:[...S.tx,...entries]};
+    const next={...S,lastImport:new Date().toISOString(),cards,accs:accounts,init,exp:[...new Set([...S.exp,...entries.map(x=>x.item)])],tx:[...S.tx,...entries]};
     try{localStorage.setItem(KEY,JSON.stringify(next));}
     catch{$('#csv_review').textContent='保存できませんでした。既存の明細は変更していません。';return;}
-    S=next;cur=entries.reduce((a,x)=>a>x.m?a:x.m,entries[0].m);view='list';flt=null;++csvGeneration;
+    S=next;cur=entries.reduce((a,x)=>a>x.m?a:x.m,entries[0].m);view='list';flt=null;selectedDay='';++csvGeneration;
     close();render();window.scrollTo(0,0);toast(entries.length+'件を登録しました');
   };
   refresh();
@@ -890,8 +937,10 @@ function drawPayPayReview(out,rows){
 document.addEventListener('click',e=>{
   const g=s=>e.target.closest(s);
   let el;
-  if(el=g('[data-nav]')){cur=mf(mi(cur)+ +el.dataset.nav);render()}
-  else if(el=g('[data-t]')){view=el.dataset.t;flt=null;render();window.scrollTo(0,0)}
+  if(el=g('[data-mode]')){listMode=el.dataset.mode;selectedDay='';render()}
+  else if(el=g('[data-day]')){selectedDay=el.dataset.day;render()}
+  else if(el=g('[data-nav]')){selectedDay='';cur=mf(mi(cur)+ +el.dataset.nav);render()}
+  else if(el=g('[data-t]')){view=el.dataset.t;flt=null;selectedDay='';render();window.scrollTo(0,0)}
   else if(g('#fab'))editEntry();
   else if(g('#open_pdf'))armPdfImport();
   else if(g('#open_img'))armImageImport();
@@ -932,6 +981,7 @@ document.addEventListener('click',e=>{
   else if(g('#clr')){arm(g('#clr'),'もう一度押すと全データを削除',()=>{S.tx=[];S.loans=[];save();render();toast('削除しました')})}
   else if(g('#reset')){arm(g('#reset'),'もう一度押すと初期化します',()=>{S=seed();save();render();toast('初期化しました')})}
 });
+document.addEventListener('toggle',e=>{if(e.target.matches?.('[data-group]')){const d=e.target.dataset.group;if(e.target.open)collapsed.delete(d);else collapsed.add(d)}},true);
 render();
 </script>
 </body>

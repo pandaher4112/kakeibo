@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="家計簿">
 <title>家計簿</title>
-<!-- V8.4 -->
+<!-- V8.5 -->
 <style>
 :root{--bg:#f3f5f9;--card:#fff;--tx:#1c2430;--sub:#6b7686;--ac:#2f6fed;--line:#e3e7ee;--neg:#d6453d;--pos:#1f9d62;--hero:#2f6fed;color-scheme:light;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -95,7 +95,7 @@ body{padding:12px 14px 155px;font-variant-numeric:tabular-nums;letter-spacing:.0
 #open_pdf[hidden],#open_img[hidden],#open_csv[hidden],#import_workspace[hidden]{display:none!important} #import_workspace{margin-top:12px;overflow-wrap:anywhere} #import_workspace h3{margin-top:0}
 .life-record{display:flex;width:100%;justify-content:space-between;align-items:center;gap:8px;text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0;color:var(--tx);overflow-wrap:anywhere}.life-record small{display:block;color:var(--sub)}.life-record b{text-align:right}.tabs button{min-width:0}
 .viz{margin:10px 0;padding:9px;border:1px solid var(--line);border-radius:12px;min-width:0}.viz summary{cursor:pointer;font-weight:600;font-size:13px}.vizsvg{width:100%;display:block;overflow:visible}.vizsvg text,.vizring text{fill:var(--tx);font-size:9px}.vizlegend,.vizmonths{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;font-size:11px}.vizlegend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px}.vizmonths button{font-size:11px;padding:4px}.vizmeter{height:12px;background:var(--line);border-radius:10px;overflow:hidden;margin:8px 0}.vizmeter i{display:block;height:100%;border-radius:10px}.vizring{width:100px;max-width:100%;display:block;margin:8px auto}.vizgoals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));text-align:center;gap:8px}.vizgoals small{overflow-wrap:anywhere}
-/* Entry detail only: full-height, two-column native-style form. */
+/* Entry and loan details: shared full-height, two-column form. */
 #ov.entry-detail{align-items:stretch;background:var(--bg);backdrop-filter:none}
 #ov.entry-detail #sheet{max-height:100%;height:100%;border-radius:0;padding:0 16px calc(24px + env(safe-area-inset-bottom,0px));background:var(--card);overscroll-behavior:contain}
 .entry-head{position:sticky;top:0;z-index:2;display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;padding:calc(10px + env(safe-area-inset-top,0px)) 0 12px;background:var(--card);border-bottom:1px solid var(--line);margin-bottom:16px}
@@ -106,7 +106,7 @@ body{padding:12px 14px 155px;font-variant-numeric:tabular-nums;letter-spacing:.0
 #ov.entry-detail .seg button.on[data-v=exp]{color:var(--neg)}#ov.entry-detail .seg button.on[data-v=inc]{color:var(--pos)}
 #ov.entry-detail .fl:not(.c){display:grid;grid-template-columns: minmax(76px,26%) minmax(0,1fr);align-items:center;gap:10px;margin:0;min-height:62px;font-size:14px}
 #ov.entry-detail .fl input:not([type=checkbox]),#ov.entry-detail .fl select{min-width:0;width:100%;margin:0;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;padding:15px 4px;color:var(--tx);font-size:17px;min-height:54px}
-#ov.entry-detail #f_amt{font-size:24px;font-weight:600;font-variant-numeric:tabular-nums}
+#ov.entry-detail #f_amt,#ov.entry-detail #f_amount{font-size:24px;font-weight:600;font-variant-numeric:tabular-nums}
 #ov.entry-detail .fl.c{padding:14px 0;border-bottom:1px solid var(--line)}
 .entry-extra{margin:10px 0;color:var(--sub);font-size:13px}.entry-extra summary{padding:10px 0;cursor:pointer}
 #ov.entry-detail .btns{margin-top:16px}#ov.entry-detail .btns button{font-size:14px;min-height:46px;padding:10px 4px}
@@ -305,7 +305,7 @@ function loans(){
 }
 function cardSet(){return`<div class="card"><h4>カード</h4>`+(S.cards.length?S.cards.map(cd=>`<div class="row" data-c="${cd.id}"><span>${esc(cd.name)}<small>${DL[cd.delay]}払い${cd.acc?'・引落 '+esc(cd.acc):''}</small></span><span class="note">編集</span></div>`).join(''):'<p class="note">カードはまだありません</p>')+`<button class="btn" id="addcard" style="margin-top:8px">＋ カードを追加</button><p class="note">カードで支払った支出は使用月の支出として集計します。引落口座を設定すると、支払い月にその口座の残高から引かれます。</p></div>`}
 function settings(){
-  return graphSettings()+`<div class="card"><h4>表示設定</h4><label class="theme-picker">アプリ全体の配色 <select id="app_theme">${detailThemes.map(([v,l])=>`<option value="${v}" ${detailTheme===v?'selected':''}>${l}</option>`).join('')}</select></label><div class="spacing-control"><div class="spacing-title"><label for="entry_space">明細詳細画面の行間</label><output id="entry_space_value" for="entry_space">${entrySpace}</output></div><input id="entry_space" type="range" min="1" max="20" step="1" value="${entrySpace}"><div class="spacing-ends"><span>1　狭い</span><span>広い　20</span></div></div><p class="note">配色は全画面に、行間は明細詳細画面に反映し、この端末に自動保存します。</p></div><div class="card"><h4>口座名と開始残高（${ml(S.start)}の前）</h4><div class="ar note"><span style="flex:1">口座名</span><span style="flex:1">開始残高（円）</span></div>`+S.accs.map((a,i)=>`<div class="ar"><input data-an="${i}" value="${esc(a)}"><input type="text" inputmode="numeric" data-money data-init="${i}" value="${moneyText(+S.init[a]||0)}"></div>`).join('')+`<p class="note">名前を変えると、過去の明細も新しい名前に切り替わります。「${esc(S.ext)}」は残金の合計に含まれない口座です。</p></div>
+  return graphSettings()+`<div class="card"><h4>表示設定</h4><label class="theme-picker">アプリ全体の配色 <select id="app_theme">${detailThemes.map(([v,l])=>`<option value="${v}" ${detailTheme===v?'selected':''}>${l}</option>`).join('')}</select></label><div class="spacing-control"><div class="spacing-title"><label for="entry_space">明細・ローン入力画面の行間</label><output id="entry_space_value" for="entry_space">${entrySpace}</output></div><input id="entry_space" type="range" min="1" max="20" step="1" value="${entrySpace}"><div class="spacing-ends"><span>1　狭い</span><span>広い　20</span></div></div><p class="note">配色は全画面に、行間は明細とローンの追加・編集画面に共通で反映し、この端末に自動保存します。</p></div><div class="card"><h4>口座名と開始残高（${ml(S.start)}の前）</h4><div class="ar note"><span style="flex:1">口座名</span><span style="flex:1">開始残高（円）</span></div>`+S.accs.map((a,i)=>`<div class="ar"><input data-an="${i}" value="${esc(a)}"><input type="text" inputmode="numeric" data-money data-init="${i}" value="${moneyText(+S.init[a]||0)}"></div>`).join('')+`<p class="note">名前を変えると、過去の明細も新しい名前に切り替わります。「${esc(S.ext)}」は残金の合計に含まれない口座です。</p></div>
   ${cardSet()}<div class="card"><h4>項目（≡をドラッグして並べ替え）・開始月</h4>
   <div id="items">${itemsBox()}</div>
   
@@ -393,27 +393,27 @@ function unlockEntryScroll(){
   window.scrollTo(0,y);
 }
 function openForm(title,fieldsFn,v,onSave,onDel){
-  const entryMode=fieldsFn===entryFields;
-  $('#ov').classList.toggle('entry-detail',entryMode);
-  if(entryMode){lockEntryScroll();$('#sheet').style.setProperty('--entry-space',entrySpace+'px')}else{unlockEntryScroll();$('#sheet').style.removeProperty('--entry-space')}
+  const entryMode=fieldsFn===entryFields,loanMode=fieldsFn===loanFields,compactMode=entryMode||loanMode;
+  $('#ov').classList.toggle('entry-detail',compactMode);
+  if(compactMode){lockEntryScroll();$('#sheet').style.setProperty('--entry-space',entrySpace+'px')}else{unlockEntryScroll();$('#sheet').style.removeProperty('--entry-space')}
   $('#sheet').scrollTop=0;
   const draw=()=>{
     const fs=fieldsFn(v);
-    $('#sheet').innerHTML=(entryMode?`<div class="entry-head"><button id="entry_back">‹ ${view==='list'?'明細一覧':'ホーム'}</button><strong>${v.type==='inc'?'収入':v.type==='xfer'?'振替':'支出'}</strong><span aria-hidden="true"></span></div>`:`<h3>${title}</h3>`)+fs.map(f=>{
+    $('#sheet').innerHTML=(compactMode?`<div class="entry-head"><button id="entry_back">‹ ${view==='loans'?'ローン一覧':view==='list'?'明細一覧':'ホーム'}</button><strong>${loanMode?title:v.type==='inc'?'収入':v.type==='xfer'?'振替':'支出'}</strong><span aria-hidden="true"></span></div>`:`<h3>${title}</h3>`)+fs.map(f=>{
       const id='f_'+f.k;
       if(entryMode&&f.k==='newItem')return `<details class="entry-extra" ${v.newItem?'open':''}><summary>＋ 新しい費目を追加</summary><label class="fl">新規費目<input id="${id}" type="text" value="${esc(v.newItem||'')}"></label></details>`;
       if(f.t==='seg')return`<div class="seg">${f.o.map(o=>`<button data-k="${f.k}" data-v="${o[0]}" class="${v[f.k]===o[0]?'on':''}">${o[1]}</button>`).join('')}</div>`;
       if(f.t==='sel')return`<label class="fl">${f.l}<select id="${id}">${f.o.map(o=>{const a=Array.isArray(o)?o:[o,o];return`<option value="${esc(a[0])}" ${String(a[0])===String(v[f.k])?'selected':''}>${esc(a[1])}</option>`}).join('')}</select></label>`;
       if(f.t==='chk')return`<label class="fl c"><input type="checkbox" id="${id}" ${v[f.k]?'checked':''}>${f.l}</label>`;
       const input=`<input id="${id}" type="${moneyField(f)?'text':f.t}" ${f.t==='number'?'inputmode="numeric"':''} ${moneyField(f)?'data-money':''} value="${esc(moneyField(f)?moneyText(v[f.k]):v[f.k]==null?'':v[f.k])}">`;
-      if(entryMode&&f.k==='amt')return `<label class="fl">${f.l}<span class="entry-money">${input}<span class="money-unit">円</span></span></label>`;
-      return `<label class="fl">${f.l}${!entryMode&&moneyField(f)?'（円）':''}${input}</label>`;
+      if(compactMode&&(moneyField(f)||loanMode&&f.k==='years'))return `<label class="fl">${f.l}<span class="entry-money">${input}<span class="money-unit">${loanMode&&f.k==='years'?'年':'円'}</span></span></label>`;
+      return `<label class="fl">${f.l}${!compactMode&&moneyField(f)?'（円）':''}${input}</label>`;
     }).join('')+`${v.copyFn?'<div class="btns"><button id="f_c0">当月にコピー</button><button id="f_c1">次月にコピー</button></div>':''}<div class="btns">${onDel?'<button id="f_del" class="danger">削除</button>':''}<button id="f_cancel">閉じる</button><button id="f_ok" class="pri">保存</button></div>`;
     const collect=()=>fs.forEach(f=>{const e=$('#f_'+f.k);if(e)v[f.k]=f.t==='chk'?e.checked:f.t==='number'?(e.value===''?'':+(moneyField(f)?moneyRaw(e.value):e.value)):e.value});
     $('#sheet').querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{collect();v[b.dataset.k]=b.dataset.v;if(v.onSeg)v.onSeg(v);draw()});
     const it=$('#f_item');if(it&&v.type==='xfer')it.onchange=()=>{const c=$('#f_asExp');if(c)c.checked=it.value!=='引出し'};
     $('#f_cancel').onclick=close;
-    if(entryMode)$('#entry_back').onclick=close;
+    if(compactMode)$('#entry_back').onclick=close;
     if(v.copyFn){$('#f_c0').onclick=()=>{collect();v.copyFn(0)};$('#f_c1').onclick=()=>{collect();v.copyFn(1)}}
     $('#f_ok').onclick=()=>{collect();if(onSave(v)!==false){save();close();render()}};
     if(onDel)$('#f_del').onclick=e=>arm(e.target,'もう一度押して削除',()=>{if(onDel()===false)return;save();close();render()});
@@ -448,10 +448,13 @@ function editEntry(id){
     if(ex){if(o.type!=='exp'||o.acc!==ex.acc||o.d!==ex.d){delete ex.dueDate;delete ex.importTime;}Object.assign(ex,o)}else S.tx.push(o);if(!pieFilter&&!graphReturn)cur=o.m;selectedDay='';
   },ex?()=>{S.tx=S.tx.filter(t=>t.id!==id)}:null);
 }
+function loanFields(){
+  return [{k:'name',t:'text',l:'用途'},{k:'amount',t:'number',l:'金額'},{k:'years',t:'number',l:'返済期間'},{k:'start',t:'month',l:'開始月'},{k:'acc',t:'sel',l:'引落口座',o:[['','なし（残高対象外）'],...S.accs.filter(a=>a!==S.ext)]},{k:'note',t:'text',l:'備考'}];
+}
 function editLoan(id){
   const ex=S.loans.find(l=>l.id===id);
   const v=ex?{...ex}:{name:'',amount:'',years:5,start:cur,acc:'',note:''};
-  openForm(ex?'ローンを編集':'ローンを追加',()=>[{k:'name',t:'text',l:'用途'},{k:'amount',t:'number',l:'金額'},{k:'years',t:'number',l:'期間（年）'},{k:'start',t:'month',l:'開始月'},{k:'acc',t:'sel',l:'引落口座（なしなら残高に反映しない）',o:[['','なし'],...S.accs.filter(a=>a!==S.ext)]},{k:'note',t:'text',l:'備考'}],v,v=>{
+  openForm(ex?'ローンを編集':'ローンを追加',loanFields,v,v=>{
     if(!v.name||!v.amount||!v.years){toast('用途・金額・期間を入力してください');return false}
     const o={id:ex?ex.id:uid(),name:v.name,amount:+v.amount,years:+v.years,start:v.start,acc:v.acc||'',note:v.note};
     if(ex)Object.assign(ex,o);else S.loans.push(o);

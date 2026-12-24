@@ -91,10 +91,12 @@ body{padding:12px 14px 155px;font-variant-numeric:tabular-nums;letter-spacing:.0
 .tabs{left:50%;right:auto;transform:translateX(-50%);width:calc(100% - 20px);max-width:540px;bottom:calc(8px + env(safe-area-inset-bottom,0px));padding:6px 4px;border:1px solid var(--line);border-radius:22px;box-shadow:0 8px 30px #0002}.tabs button{margin:0 2px;border-radius:15px;padding:8px 0;font-size:11px}.tabs button.on{background:var(--bg)}.tabs span{display:flex;justify-content:center;margin-bottom:4px}.tabs svg{width:23px;height:23px}.fab{bottom:calc(92px + env(safe-area-inset-bottom,0px));right:max(18px,calc((100vw - 530px)/2));border-radius:19px;color:var(--ink-on-ac);box-shadow:0 7px 20px #0003}
 .seg{background:var(--card);padding:4px;border:1px solid var(--line);border-radius:15px}.seg button{border:0;border-radius:11px;background:transparent}.seg button.on,.btns .pri{color:var(--ink-on-ac)}.btn,.btns button,.fl input:not([type=checkbox]),.fl select,.row-config{border-radius:13px}.btn{font-weight:600}.daytot{padding:16px 8px}.daygroup{padding:0 13px}.daygroup summary{padding:13px 0}.daygroup:not([open]) summary{border-bottom:0}.daygroup summary strong{letter-spacing:-.04em}.cal button{border-radius:11px}.compare>div{border-radius:10px;padding:9px}.pdf_row{border-radius:15px;padding:10px}.row-settings{border-radius:12px}.theme-picker{flex-wrap:wrap;justify-content:space-between}.theme-picker select{max-width:100%}#sheet{border-radius:26px 26px 0 0}.ov{backdrop-filter:blur(4px)}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--ac);outline-offset:2px}button:active{opacity:.8}.danger{color:var(--neg)}
 @media(max-width:360px){body{padding-left:9px;padding-right:9px}.card{padding:12px}.daygroup{padding:0 9px}.tabs button{font-size:10px}.compare>div{padding:6px}}
+#open_pdf[hidden],#open_img[hidden],#open_csv[hidden],#import_workspace[hidden]{display:none!important} #import_workspace{margin-top:12px;overflow-wrap:anywhere} #import_workspace h3{margin-top:0}
 </style>
 </head>
 <body>
 <div id="app"></div>
+<div id="import_workspace" class="card" hidden></div>
 <button class="fab" id="fab" aria-label="追加">＋</button>
 <div class="tabs" id="tabs"></div>
 <div class="ov" id="ov"><div id="sheet"></div></div>
@@ -253,12 +255,17 @@ function comparison(el,acc,date,amount,month,shop){
 
 const navIcons={"home": "<path d=\"m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z\"/>", "list": "<rect x=\"5\" y=\"3\" width=\"14\" height=\"18\" rx=\"2\"/><path d=\"M9 8h6M9 12h6M9 16h4\"/>", "imports": "<path d=\"M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4\"/>", "loans": "<path d=\"m3 9 9-6 9 6H3zm2 3v6m7-6v6m7-6v6M3 21h18\"/>", "settings": "<circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2\"/>"};
 const uiIcon=k=>`<svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${navIcons[k]}</svg>`;
+let importResume=null, importSnapshot='', importScroll=0;
+function syncImportWorkspace(){const w=$('#import_workspace');w.hidden=view!=='imports'||!w.firstElementChild;const menu=$('#open_pdf')?.closest('.card');if(menu&&w.firstElementChild){menu.querySelectorAll('#open_pdf,#open_img,#open_csv').forEach(b=>b.hidden=true);if(!menu.querySelector('.import-pending')){const n=document.createElement('p');n.className='note import-pending';n.textContent='取り込み作業を保持しています。別画面へ移動しても再開できます。';menu.append(n)}}if(!w.hidden&&importResume&&importSnapshot!==JSON.stringify(S)){importResume();importSnapshot=JSON.stringify(S)}}
+function startImportWorkspace(){const w=$('#import_workspace');if(w.firstElementChild) return null;importResume=null;importSnapshot=JSON.stringify(S);return w}
+function closeImport(){statementRead?.abort();statementRead=null;imageImportCleanup?.();imageImportCleanup=null;++pdfReadToken;++csvGeneration;importResume=null;$('#import_workspace').replaceChildren();$('#import_workspace').hidden=true;importScroll=0;render()}
+function cancelImport(){if(confirm('取り込み途中の内容を破棄しますか？'))closeImport()}
 function render(){
   const v={home,list,loans,settings,imports}[view]();
   $('#app').innerHTML=`<header class="app-heading"><div class="app-mark">${uiIcon('loans')}</div><div><strong>家計簿</strong><small>PERSONAL FINANCE</small></div><span class="section-name">${({home:'ホーム',list:'明細',imports:'取り込み',loans:'ローン',settings:'設定'})[view]}</span></header>`+v;applyTheme();if(view==='settings')$('#app_theme').onchange=e=>{detailTheme=e.target.value;applyTheme();try{localStorage.setItem(KEY+'-app-theme',detailTheme)}catch(e){toast('配色を保存できませんでした')}};
   $('#fab').style.display=(view==='home'||view==='list')?'block':'none';
   $('#tabs').innerHTML=[['home','🏠','ホーム'],['list','📒','明細'],['imports','📥','取込'],['loans','🏦','ローン'],['settings','⚙️','設定']].map(([k,i,l])=>`<button data-t="${k}" class="${view===k?'on':''}"><span>${uiIcon(k)}</span>${l}</button>`).join('');
-  if(view==='settings')$('#bk').value=JSON.stringify(S);if(view==='imports')$('#import_month').onchange=e=>{importMonth=e.target.value};
+  if(view==='settings')$('#bk').value=JSON.stringify(S);if(view==='imports')$('#import_month').onchange=e=>{importMonth=e.target.value};syncImportWorkspace();
 }
 
 /* ---------- generic form ---------- */
@@ -282,7 +289,7 @@ function openForm(title,fieldsFn,v,onSave,onDel){
   };
   draw();$('#ov').classList.add('show');
 }
-function close(){statementRead?.abort();statementRead=null;imageImportCleanup?.();imageImportCleanup=null;$('#ov').classList.remove('show')}
+function close(){$('#ov').classList.remove('show')}
 function toast(m){let t=$('#toast');if(!t){t=document.createElement('div');t.id='toast';document.body.appendChild(t)}t.textContent=m;t.className='show';clearTimeout(t._h);t._h=setTimeout(()=>t.className='',2200)}
 function arm(b,label,fn){if(b.dataset.armed){fn();return}const o=b.textContent;b.dataset.armed='1';b.textContent=label;setTimeout(()=>{b.dataset.armed='';b.textContent=o},3500)}
 $('#ov').onclick=e=>{if(e.target.id==='ov')close()};
@@ -461,11 +468,11 @@ const pdfTextKey=s=>String(s||'').normalize('NFKC').replace(/\s+/g,'');
 const pdfDate=s=>s.replaceAll('-','/');
 function armPdfImport(){
   const token=++pdfReadToken;
-  const active=()=>token===pdfReadToken&&$('#ov').classList.contains('show')&&$('#pdf_import_panel');
-  const sheet=$('#sheet');
+  const active=()=>token===pdfReadToken&&$('#pdf_import_panel');
+  const sheet=startImportWorkspace();if(!sheet)return;
   sheet.innerHTML='<section id="pdf_import_panel"><h3>カード明細PDFの取り込み</h3><p class="note">三菱UFJニコスと楽天カードの対応形式を端末内で読み取ります。登録ボタンを押すまで保存しません。</p>'+importHint+'<label class="fl import_required">カードのご利用明細書'+importBadge+'<input id="pdf_file" required type="file" accept=".pdf,application/pdf"></label><p id="pdf_status" class="note" role="status"></p><div id="pdf_result"></div><div class="btns"><button type="button" id="pdf_exit">閉じる</button></div></section>';
-  $('#ov').classList.add('show');sheet.scrollTop=0;
-  $('#pdf_exit').onclick=()=>{++pdfReadToken;close()};
+  syncImportWorkspace();sheet.scrollIntoView({block:'start'});
+  $('#pdf_exit').onclick=cancelImport;
   let run=0;
   $('#pdf_file').onchange=async e=>{
     const version=++run;
@@ -535,7 +542,7 @@ function renderPdfPreview(out,info){
   };
   pick.onchange=()=>{out.querySelectorAll('[data-row-dest]').forEach(el=>el.value='');review();};out.addEventListener('change',e=>{if(e.target.matches('[data-row-dest]'))review(e)});
   $('#pdf_cat_all').onchange=e=>{for(const sel of catsels)sel.value=e.target.value};
-  rowboxes.forEach(b=>b.onchange=summary);review();
+  rowboxes.forEach(b=>b.onchange=summary);review();importResume=()=>{review();};
   $('#pdf_commit').onclick=()=>{
     const selected=info.rows.flatMap((r,i)=>rowboxes[i].checked&&!rowboxes[i].disabled&&!isDupExact(r)?[[r,catsels[i].value,rowDestination(flags[i],'')]]:[]);
     if(!selected.length){review();return}
@@ -547,7 +554,7 @@ function renderPdfPreview(out,info){
     const next={...S,lastImport:new Date().toISOString(),cards:old?S.cards:[...S.cards,card],exp:[...new Set([...S.exp,...entries.map(r=>r.item)])],tx:[...S.tx,...entries]};
     try{localStorage.setItem(KEY,JSON.stringify(next))}catch(e){$('#pdf_selected').textContent='保存できませんでした。既存の明細は変更していません。';return}
     S=next;cur=entries.reduce((m,r)=>r.m>m?r.m:m,entries[0].m);view='list';flt=null;selectedDay='';
-    ++pdfReadToken;close();render();window.scrollTo(0,0);toast(entries.length+'件を登録しました');
+    ++pdfReadToken;closeImport();window.scrollTo(0,0);toast(entries.length+'件を登録しました');
   };
 }
 function monthClone(x,m){
@@ -559,15 +566,15 @@ function monthClone(x,m){
 let imageImportCleanup=null;
 function armImageImport(){
   imageImportCleanup?.();
-  const sheet=$('#sheet');
+  const sheet=startImportWorkspace();if(!sheet)return;
   sheet.innerHTML='<section id="img_import_panel"><h3>カード明細画像の取り込み</h3>'
     +'<p class="note">「毎月のご利用状況」など、メルカリの利用状況、PayPayカードの取引履歴、楽天カードの利用明細のJPEG・PNGに対応します。画像は1枚ずつ選んでください。判別が合わないときは「画像の種類」で指定し直せます。</p>'+importHint
     +'<label class="fl">画像の種類<select id="img_format"><option value="auto">自動で判別</option><option value="mercari">メルカリ</option><option value="paypay">PayPayカード</option><option value="rakuten">楽天カード</option></select></label>'
     +'<label class="fl import_required">スクリーンショット'+importBadge+'<input id="img_file" required type="file" accept="image/jpeg,image/png,.jpeg,.jpg,.png"></label>'
     +'<p id="img_status" class="note" role="status"></p><div id="img_result"></div>'
     +'<div class="btns"><button type="button" id="img_exit">閉じる</button></div></section>';
-  $('#ov').classList.add('show');sheet.scrollTop=0;
-  $('#img_exit').onclick=close;
+  syncImportWorkspace();sheet.scrollIntoView({block:'start'});
+  $('#img_exit').onclick=cancelImport;
   let ctrl=null,url='';
   const reset=()=>{ctrl?.abort();if(url){URL.revokeObjectURL(url);url='';}};
   imageImportCleanup=reset;
@@ -707,7 +714,7 @@ function renderImagePreview(out,info,lib,imageUrl){
   };
   for(const el of [due,$('#img_acc'),$('#img_delay'),$('#img_card_name')])el.oninput=changed;pick.oninput=()=>{out.querySelectorAll('[data-row-dest]').forEach(el=>el.value='');changed();};
   $('#img_category').onchange=e=>{for(const r of items)r.cat.value=e.target.value;changed();};
-  confirm.onchange=refresh;
+  confirm.onchange=refresh;importResume=()=>{confirm.checked=false;refresh()};
   $('#img_add').onclick=()=>{if(items.length<60){add({shop:'',rawDate:'',rawAmount:'',amount:null,imageKey:''});changed();items.at(-1).shop.closest('.pdf_row').querySelector('.row-config').click();items.at(-1).shop.focus();}};
   $('#img_commit').onclick=()=>{
     refresh();if($('#img_commit').disabled)return;
@@ -718,7 +725,7 @@ function renderImagePreview(out,info,lib,imageUrl){
     const next={...S,lastImport:new Date().toISOString(),cards:old?S.cards:[...S.cards,card],exp:[...new Set([...S.exp,...entries.map(x=>x.item)])],tx:[...S.tx,...entries]};
     try{localStorage.setItem(KEY,JSON.stringify(next))}catch(e){$('#img_review').textContent='保存できませんでした。既存の明細は変更していません。';return}
     S=next;cur=entries.reduce((m,r)=>r.m>m?r.m:m,entries[0].m);view='list';flt=null;selectedDay='';
-    close();render();window.scrollTo(0,0);toast(entries.length+'件を登録しました');
+    closeImport();window.scrollTo(0,0);toast(entries.length+'件を登録しました');
   };
   refresh();
 }
@@ -809,12 +816,12 @@ async function csvLoadFile(file){
   return rows;
 }
 function armPayPayImport(){
-  const sheet=$('#sheet'),generation=++csvGeneration;
+  const sheet=startImportWorkspace();if(!sheet)return;const generation=++csvGeneration;
   sheet.innerHTML='<section id="csv_panel"><h3>PayPayのCSVを取り込む</h3><p class="note">「取引履歴」から出力したCSVを選択します。ファイルは外部に送信しません。</p>'+importHint
     +'<label class="fl import_required">取引履歴CSV'+importBadge+'<input type="file" id="csv_file" required accept=".csv,text/csv"></label><div id="csv_out"></div><p id="csv_status" role="status" class="note"></p>'
     +'<div class="btns"><button id="csv_exit" type="button">閉じる</button></div></section>';
-  $('#csv_exit').onclick=()=>{++csvGeneration;close();};
-  $('#ov').classList.add('show');sheet.scrollTop=0;
+  $('#csv_exit').onclick=cancelImport;
+  syncImportWorkspace();sheet.scrollIntoView({block:'start'});
   let reads=0;
   $('#csv_file').onchange=async(e)=>{
     const ver=++reads,input=e.target,f=input.files[0],status=$('#csv_status'),out=$('#csv_out');
@@ -822,7 +829,7 @@ function armPayPayImport(){
     out.replaceChildren();status.textContent='';
     if(!f)return;
     status.textContent='選んだCSVファイルを取得しています…';
-    const active=()=>!signal.aborted&&generation===csvGeneration&&ver===reads&&!!$('#csv_panel')&&$('#ov').classList.contains('show');
+    const active=()=>!signal.aborted&&generation===csvGeneration&&ver===reads&&!!$('#csv_panel');
     try{
       const local=await readImportCopy(f,signal,4,/\.csv$/i,'CSVファイル');
       status.textContent='CSVの明細を読み取っています…';
@@ -890,7 +897,7 @@ function drawPayPayReview(out,rows){
     for(const g of ops){
       const dest=$('#csv_dest_all').value||g.autoTarget;g.newbox.hidden=true;
       for(const x of g.rows){
-        const exact=stored.has(x.r.csvKey);
+        const exact=S.tx.some(t=>t.csvKey===x.r.csvKey);
         const found=comparison(x.flag,dest,x.r.date,x.r.amount,'',x.r.shop);
         const effective=rowDestination(x.flag,dest);const manual=!exact&&!!effective&&found;
         if(exact||manual&&x.manual!==effective)x.check.checked=false;else if(!exact&&!manual&&x.manual)x.check.checked=true;
@@ -913,7 +920,7 @@ function drawPayPayReview(out,rows){
   }
   $('#csv_dest_all').onchange=()=>{out.querySelectorAll('[data-row-dest]').forEach(el=>el.value='');change();};
   $('#csv_all').onchange=e=>{for(const g of ops)for(const x of g.rows)x.cat.value=e.target.value;change();};
-  confirm.onchange=refresh;
+  confirm.onchange=refresh;importResume=()=>{confirm.checked=false;refresh()};
   $('#csv_commit').onclick=()=>{
     refresh();if($('#csv_commit').disabled)return;
     const cards=[...S.cards],accounts=[...S.accs],entries=[];
@@ -928,7 +935,7 @@ function drawPayPayReview(out,rows){
     try{localStorage.setItem(KEY,JSON.stringify(next));}
     catch{$('#csv_review').textContent='保存できませんでした。既存の明細は変更していません。';return;}
     S=next;cur=entries.reduce((a,x)=>a>x.m?a:x.m,entries[0].m);view='list';flt=null;selectedDay='';++csvGeneration;
-    close();render();window.scrollTo(0,0);toast(entries.length+'件を登録しました');
+    closeImport();window.scrollTo(0,0);toast(entries.length+'件を登録しました');
   };
   refresh();
 }
@@ -940,7 +947,7 @@ document.addEventListener('click',e=>{
   if(el=g('[data-mode]')){listMode=el.dataset.mode;selectedDay='';render()}
   else if(el=g('[data-day]')){selectedDay=el.dataset.day;render()}
   else if(el=g('[data-nav]')){selectedDay='';cur=mf(mi(cur)+ +el.dataset.nav);render()}
-  else if(el=g('[data-t]')){view=el.dataset.t;flt=null;selectedDay='';render();window.scrollTo(0,0)}
+  else if(el=g('[data-t]')){if(view==='imports')importScroll=window.scrollY;view=el.dataset.t;flt=null;selectedDay='';render();window.scrollTo(0,view==='imports'?importScroll:0)}
   else if(g('#fab'))editEntry();
   else if(g('#open_pdf'))armPdfImport();
   else if(g('#open_img'))armImageImport();

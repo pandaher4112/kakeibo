@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="家計簿">
 <title>家計簿</title>
-<!-- V8.6.1 -->
+<!-- V8.6.2: 共通大項目・費目管理 -->
 <style>
 :root{--bg:#f3f5f9;--card:#fff;--tx:#1c2430;--sub:#6b7686;--ac:#2f6fed;--line:#e3e7ee;--neg:#d6453d;--pos:#1f9d62;--hero:#2f6fed;color-scheme:light;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -168,6 +168,26 @@ html.entry-open body{position:fixed;top:var(--entry-scroll-top,0px);left:0;right
 .fixed-chart-hint{margin:6px 0 10px;text-align:center;font-size:12px;color:var(--sub)}
 #ov.entry-detail #sheet .fl:has(#f_newGroup){margin-top:2px}
 @media(max-width:360px){.detail-list-row{gap:6px;padding:10px 0}.detail-list-row .detail-name{font-size:13px}.detail-list-row .detail-value{font-size:12px}.detail-list-row .detail-swatch{width:8px;height:8px;flex-basis:8px}}
+/* V8.6.2 共通費目管理 */
+.cg-tools,.cg-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.cg-tools input{flex:1;min-width:100px}
+.cg-actions button,.cg-tools button,.cg-fee button,.cg-back{font:inherit;font-size:12px;padding:6px 9px;min-height:32px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--tx);cursor:pointer}
+.cg-actions button:disabled{opacity:.35;cursor:default}
+.cg-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0 5px}
+.cg-head b{overflow-wrap:anywhere}
+.cg-group{border-bottom:1px solid var(--line);padding:8px 0}
+.cg-group .note{margin:3px 0 6px}
+.cg-members{font-size:12px;color:var(--sub);overflow-wrap:anywhere;margin-top:6px}
+.cg-fee{display:grid!important;grid-template-columns:22px minmax(0,1fr) minmax(84px,38%) auto;align-items:center;gap:5px!important}
+.cg-fee .nm{overflow-wrap:anywhere;min-width:0}
+.cg-fee select{width:100%;min-width:0;font-size:12px;padding:5px 3px}
+.cg-fee .rm{padding:3px 7px}
+.cg-back{margin-bottom:8px}
+.cg-group summary{font-size:12px;color:var(--sub);cursor:pointer}
+.cg-type{margin:10px 0}
+.cg-type>summary{font-weight:700;cursor:pointer;padding:8px 0}
+.cg-type .ar input{min-width:0}
+@media(max-width:380px){.cg-fee{grid-template-columns:18px minmax(0,1fr) minmax(76px,34%) auto}.cg-actions button{padding:5px 7px}}
 </style>
 </head>
 <body>
@@ -200,7 +220,7 @@ function load(){try{const r=localStorage.getItem(KEY);if(r)return JSON.parse(r)}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 let S=load();S.cards=S.cards||[];
 let view='home',flt=null;
-let pieGroups=[],pieFilter=null,graphReturn=null,entrySpace=8,entryScrollY=null;try{const v=localStorage.getItem(KEY+'-entry-space');if(v!==null&&v!==''&&Number.isFinite(Number(v)))entrySpace=Math.max(1,Math.min(20,Math.round(Number(v))))}catch(e){}
+let pieGroups=[],pieFilter=null,homeGroup=null,graphReturn=null,entrySpace=8,entryScrollY=null;try{const v=localStorage.getItem(KEY+'-entry-space');if(v!==null&&v!==''&&Number.isFinite(Number(v)))entrySpace=Math.max(1,Math.min(20,Math.round(Number(v))))}catch(e){}
 let cur=(()=>{const d=new Date();const t=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');return mi(t)<mi(S.start)?S.start:t})();
 
 function calc(m){
@@ -248,14 +268,27 @@ document.addEventListener('toggle',e=>{const k=e.target.dataset?.graph;if(k&&e.t
 
 /* ---------- views ---------- */
 const PAL=['#2f6fed','#f59e0b','#10b981','#ef4444','#8b5cf6','#06b6d4','#ec4899','#84cc16','#94a3b8'];
-function pie(cats){
-  const list=cats.slice(0,8);const rest=cats.slice(8).reduce((s,x)=>s+x[1],0);if(rest>0)list.push(['その他',rest]);
-  pieGroups=list.map((x,i)=>({name:x[0],keys:i===8?cats.slice(8).map(y=>y[0]):[x[0]]}));
-  const tot=list.reduce((s,x)=>s+x[1],0);if(!tot)return'';
-  let acc=0;
-  const seg=list.map((x,i)=>{const p=x[1]/tot*100;const s=`<circle data-pie-index="${i}" tabindex="0" role="button" aria-label="${esc(x[0])}" cx="21" cy="21" r="15.9155" fill="none" stroke="${PAL[i]}" stroke-width="6" stroke-dasharray="${p} ${100-p}" stroke-dashoffset="${25-acc}"/>`;acc+=p;return s}).join('');
-  const lg=list.map((x,i)=>`<div class="lg" data-pie-index="${i}" tabindex="0" role="button" aria-label="${esc(x[0])}"><i style="background:${PAL[i]}"></i><span>${esc(x[0])}</span><span>${Math.round(x[1]/tot*100)}%</span><b>${yen(x[1])}</b></div>`).join('');
-  return`<svg viewBox="0 0 42 42" style="width:210px;max-width:75%;display:block;margin:0 auto 12px"><circle cx="21" cy="21" r="15.9155" fill="none" stroke="var(--bg)" stroke-width="6"/>${seg}<text x="21" y="20" text-anchor="middle" font-size="2.8" fill="var(--sub)">支出合計</text><text x="21" y="24.8" text-anchor="middle" font-size="${Math.min(3.8,29/Math.max(1,yen(tot).length))}" font-weight="700" fill="var(--tx)">${yen(tot)}</text></svg>${lg}`;
+function expenseCategories(m){
+  const master=categoryMaster(),map=new Map();
+  function add(type,name,amount,group){const key=JSON.stringify([type,name]);if(!map.has(key))map.set(key,{key,name,group,amount:0});map.get(key).amount+=amount}
+  for(const t of S.tx)if(t.m===m&&(t.type==='exp'||t.type==='xfer'&&t.asExp))add(t.type,t.item,t.amt,categoryGroup(t.type==='xfer'?'xi':'exp',t.item,master));
+  for(const l of S.loans){const q=loanInfo(l,m);if(q.active)add('loan','ローン・'+l.name,q.mo,categoryGroup('xi','ローン支払い',master))}
+  return [...map.values()]
+}
+function expenseBreakdown(){
+  const cats=expenseCategories(cur),master=categoryMaster(),groups=categoryOptions(master).map(name=>({name,key:name,entries:cats.filter(c=>c.group===name)})).filter(g=>g.entries.length);
+  if(homeGroup!==null&&!groups.some(g=>g.name===homeGroup))homeGroup=null;
+  const selected=groups.find(g=>g.name===homeGroup);
+  const items=selected?selected.entries.map(c=>({...c,keys:[c.key]})):groups.map(g=>({...g,amount:g.entries.reduce((v,c)=>v+c.amount,0),keys:g.entries.map(c=>c.key)}));
+  pieGroups=items;
+  if(!items.length)return '<p class="note">データがありません</p>';
+  const total=items.reduce((n,x)=>n+x.amount,0),positive=items.filter(x=>x.amount>0),chartTotal=positive.reduce((n,x)=>n+x.amount,0);
+  const chart=chartTotal>0?fixedDonut(items.map((x,i)=>({...x,key:String(i),amount:Math.max(0,x.amount)})),'home','支出内訳',total):'';
+  const rows=items.map((x,i)=>`<button type="button" class="detail-list-row" data-pie-index="${i}"><span class="detail-key"><i class="detail-swatch" style="background:${fixedPal[i%fixedPal.length]}"></i><span class="detail-primary"><span class="detail-name">${esc(x.name)}</span><span class="detail-sub">${selected?'費目':x.entries.length+'費目'}${x.amount>0&&chartTotal?' ・ '+(x.amount/chartTotal*100).toFixed(1)+'%':''}</span></span></span><span class="detail-value"><b>${yen(x.amount)}</b><i aria-hidden="true">›</i></span></button>`).join('');
+  return (selected?`<button class="cg-back" data-home-group-back>‹ 大項目へ戻る</button><div class="cg-head"><b>${esc(selected.name)}の内訳</b></div>`:'<p class="note">大項目別内訳</p>')+(graphOn('pie')&&chart?graphBox('pie',chart+(items.some(x=>x.amount<0)?'<p class="note">円グラフの比率は正の金額のみ。合計と一覧にはマイナス明細も含みます。</p>':'')):'')+rows
+}
+function showHomeGroup(name){
+  homeGroup=name;graphClosed.delete('pie');const el=$('#home-expense-chart');if(el){el.innerHTML='<h4>支出の内訳</h4>'+expenseBreakdown();el.scrollIntoView?.({block:'start',behavior:'auto'})}
 }
 function monthNav(){return`<div class="mn"><button data-nav="-1">◀</button><b>${ml(cur)}</b><button data-nav="1">▶</button></div>`}
 function home(){
@@ -274,7 +307,7 @@ function home(){
   <div class="row" data-f="exp"><span>支出 ›</span><b class="neg">${yen(c.exp)}</b></div>
   <div class="row"><span>収支</span><b class="${c.inc-c.exp<0?'neg':'pos'}">${yen(c.inc-c.exp)}</b></div></div>
   ${graphOn('annual')?`<div class="card" id="home-annual-chart">${annualGraph()}</div>`:''}${cardHtml}<div class="card"><h4>ローン</h4><div class="row"><span>今月の返済額<small>明細連動と自動計上の合計</small></span><b>${yen(plan)}</b></div></div>
-  <div class="card" id="home-expense-chart"><h4>支出の内訳</h4>${cats.length?(graphOn('pie')?graphBox('pie',pie(cats.filter(x=>x[1]>0))):'')+cats.map(x=>x).filter(x=>!graphOn('pie')||x[1]<=0).map(([k,v])=>`<div style="margin-bottom:8px"><div class="row" style="padding:0;border:0"><span>${esc(k)}</span><span>${yen(v)}</span></div><div class="bar"><i style="width:${Math.max(0,v/Math.max(1,mx)*100)}%"></i></div></div>`).join(''):'<span class="note">データがありません</span>'}</div>`;
+  <div class="card" id="home-expense-chart"><h4>支出の内訳</h4>${expenseBreakdown()}</div>`;
 }
 const detailThemes=[['auto','端末設定'],['light','ライト'],['dark','ダーク'],['ocean','オーシャン'],['forest','フォレスト'],['rose','ローズ']];
 let detailTheme='auto';try{detailTheme=localStorage.getItem(KEY+'-app-theme')||localStorage.getItem(KEY+'-detail-theme')||'auto'}catch(e){}
@@ -301,7 +334,7 @@ function returnToGraph(){
   }else window.scrollTo(0,back.y);
 }
 function list(){
-  if(pieFilter){const keys=pieFilter.keys,rows=S.tx.filter(x=>x.m===cur&&(x.type==='exp'||x.type==='xfer'&&x.asExp)&&keys.includes(x.item)).sort((a,b)=>(b.d||b.m).localeCompare(a.d||a.m)),ls=S.loans.map(l=>({l,q:loanInfo(l,cur)})).filter(x=>x.q.active&&keys.includes('ローン・'+x.l.name)),total=rows.reduce((n,x)=>n+Number(x.amt),0)+ls.reduce((n,x)=>n+x.q.mo,0);return graphBackBar()+monthNav()+`<div class="card"><h4>${esc(pieFilter.name)}の明細</h4><p>${rows.length+ls.length}件　合計 <b>${yen(total)}</b></p>${rows.map(x=>`<div class="row" data-e="${esc(x.id)}"><span><small>${esc(x.d||x.m+'-01')}　${esc(x.item)}</small>${esc(x.note||x.item)}<small>${esc(accName(x.acc))}</small></span><b class="neg">${yen(x.amt)} ›</b></div>`).join('')}${ls.map(x=>`<div class="row" data-l="${esc(x.l.id)}"><span>${esc(x.l.name)}<small>ローン自動計上</small></span><b>${yen(x.q.mo)} ›</b></div>`).join('')}${!rows.length&&!ls.length?'<p class="note">明細はありません。</p>':''}</div>`}
+  if(pieFilter){const keys=pieFilter.keys,rows=S.tx.filter(x=>x.m===cur&&(x.type==='exp'||x.type==='xfer'&&x.asExp)&&keys.includes(JSON.stringify([x.type,x.item]))).sort((a,b)=>(b.d||b.m).localeCompare(a.d||a.m)),ls=S.loans.map(l=>({l,q:loanInfo(l,cur)})).filter(x=>x.q.active&&keys.includes(JSON.stringify(['loan','ローン・'+x.l.name]))),total=rows.reduce((n,x)=>n+Number(x.amt),0)+ls.reduce((n,x)=>n+x.q.mo,0);return graphBackBar()+monthNav()+`<div class="card"><h4>${esc(pieFilter.name)}の明細</h4><p>${rows.length+ls.length}件　合計 <b>${yen(total)}</b></p>${rows.map(x=>`<div class="row" data-e="${esc(x.id)}"><span><small>${esc(x.d||x.m+'-01')}　${esc(x.item)}</small>${esc(x.note||x.item)}<small>${esc(accName(x.acc))}</small></span><b class="neg">${yen(x.amt)} ›</b></div>`).join('')}${ls.map(x=>`<div class="row" data-l="${esc(x.l.id)}"><span>${esc(x.l.name)}<small>ローン自動計上</small></span><b>${yen(x.q.mo)} ›</b></div>`).join('')}${!rows.length&&!ls.length?'<p class="note">明細はありません。</p>':''}</div>`}
 
   const t=S.tx.filter(x=>x.m===cur&&(!flt||(flt==='inc'?x.type==='inc':x.type==='exp'||x.asExp)));
   const q=calc(cur), groups=new Map();
@@ -340,7 +373,7 @@ function loans(){
 function cardSet(){return`<div class="card"><h4>カード・連携支払方法</h4>`+(S.cards.length?S.cards.map(cd=>`<div class="row" data-c="${cd.id}"><span>${esc(cd.name)}<small>${DL[cd.delay]}払い${cd.acc?'・引落 '+esc(cd.acc):''}</small></span><span class="note">編集</span></div>`).join(''):'<p class="note">カードはまだありません</p>')+`<button class="btn" id="addcard" style="margin-top:8px">＋ カードを追加</button><p class="note">カードで支払った支出は使用月の支出として集計します。引落口座を設定すると、支払い月にその口座の残高から引かれます。</p></div>`}
 function settings(){
   return graphSettings()+`<div class="card"><h4>表示設定</h4><label class="theme-picker">アプリ全体の配色 <select id="app_theme">${detailThemes.map(([v,l])=>`<option value="${v}" ${detailTheme===v?'selected':''}>${l}</option>`).join('')}</select></label><div class="spacing-control"><div class="spacing-title"><label for="entry_space">明細・ローン・固定費入力画面の行間</label><output id="entry_space_value" for="entry_space">${entrySpace}</output></div><input id="entry_space" type="range" min="1" max="20" step="1" value="${entrySpace}"><div class="spacing-ends"><span>1　狭い</span><span>広い　20</span></div></div><p class="note">配色は全画面に、行間は明細・ローン・固定費の追加・編集画面に共通で反映し、この端末に自動保存します。</p></div><div class="card"><h4>口座名と開始残高（${ml(S.start)}の前）</h4><div class="ar note"><span style="flex:1">口座名</span><span style="flex:1">開始残高（円）</span></div>`+S.accs.map((a,i)=>`<div class="ar"><input data-an="${i}" value="${esc(a)}"><input type="text" inputmode="numeric" data-money data-init="${i}" value="${moneyText(+S.init[a]||0)}"></div>`).join('')+`<button class="btn" id="addaccount" style="margin-top:8px">＋ 口座を追加</button><p class="note">名前を変えると、過去の明細も新しい名前に切り替わります。「${esc(S.ext)}」は残金の合計に含まれない口座です。</p></div>
-  ${cardSet()}<div class="card"><h4>項目（≡をドラッグして並べ替え）・開始月</h4>
+  ${cardSet()}<div class="card"><h4>費目管理・開始月</h4>
   <div id="items">${itemsBox()}</div>
   
   
@@ -404,29 +437,54 @@ const fixedDefaultGroups=[
   {name:'趣味・娯楽',categories:['趣味','娯楽','サブスクリプション','動画サブスク']},{name:'会費・購読',categories:['会費','購読']},
   {name:'税金・年金',categories:['税金','年金']},{name:'金融・積立',categories:['貯蓄','積立']},{name:'その他',categories:['その他']}
 ];
-function fixedGroupMaster(){const src=S.migration?.oldCategoryGroups;return [...(Array.isArray(src)?src.filter(g=>g&&typeof g.name==='string'&&Array.isArray(g.categories)):[]),...fixedDefaultGroups]}
-function fixedGroup(x){
-  const explicit=String(x.group||'').trim();if(explicit)return explicit;
-  const name=String(x.name||''),category=String(x.category||'');
-  const src=fixedGroupMaster();
-  for(const g of src){if(g.categories.some(c=>typeof c==='string'&&c&&(category===c||name===c||name.startsWith(c+'・')||name.startsWith(c+'（')||name.startsWith(c+' '))))return g.name}
-  return '未分類'
+const GROUP_NONE='未分類', GROUP_TYPES=['inc','exp','xi'];
+function categoryMaster(data=S){
+  const result=[], by=new Map(), assigned=new Set(), key=(k,n)=>JSON.stringify([k,n]);
+  const add=name=>{name=String(name||'').trim();if(!name||name===GROUP_NONE)return null;if(!by.has(name)){const g={name,inc:[],exp:[],xi:[]};by.set(name,g);result.push(g)}return by.get(name)};
+  const put=(g,k,n)=>{if(!g||typeof n!=='string'||!(data[k]||[]).includes(n)||assigned.has(key(k,n)))return;g[k].push(n);assigned.add(key(k,n))};
+  if(Array.isArray(data.categoryGroups)){
+    for(const old of data.categoryGroups){if(!old||typeof old.name!=='string')continue;const g=add(old.name);for(const k of GROUP_TYPES)for(const n of (Array.isArray(old[k])?old[k]:[]))put(g,k,n)}
+  }else{
+    const old=data.migration?.oldCategoryGroups;
+    for(const src of [...(Array.isArray(old)?old:[]),...fixedDefaultGroups,{name:'給与',categories:['給与','賞与']},{name:'金融・積立',categories:['ローン支払い','貯蓄','引出し']}]){if(!src||!Array.isArray(src.categories))continue;const g=add(src.name);for(const k of GROUP_TYPES)for(const n of src.categories)put(g,k,n)}
+  }
+  for(const x of data.life?.fixed||[])if(x.group)add(x.group);
+  return result
 }
-function fixedGroupOptions(p){return [...new Set(['未分類',...fixedGroupMaster().map(g=>g.name),...(p.fixed||[]).map(fixedGroup)])]}
+function categoryGroup(k,n,master=categoryMaster()){return master.find(g=>g[k]?.includes(n))?.name||GROUP_NONE}
+function categoryOptions(master=categoryMaster()){return [...master.map(g=>g.name),GROUP_NONE]}
+function fixedFee(x){
+  const name=String(x.name||''),category=String(x.category||'');
+  if((S.exp||[]).includes(category))return category;
+  return (S.exp||[]).slice().sort((a,b)=>b.length-a.length).find(c=>name===c||name.startsWith(c+'・')||name.startsWith(c+'（')||name.startsWith(c+' '))||''
+}
+function fixedGroup(x,master=categoryMaster()){
+  const explicit=String(x.group||'').trim();if(explicit)return explicit;
+  const matched=fixedFee(x);if(matched)return categoryGroup('exp',matched,master);
+  if(!Array.isArray(S.categoryGroups)){
+    const name=String(x.name||''),category=String(x.category||'');
+    const legacy=[...(Array.isArray(S.migration?.oldCategoryGroups)?S.migration.oldCategoryGroups:[]),...fixedDefaultGroups];
+    const old=legacy.find(g=>g&&Array.isArray(g.categories)&&g.categories.some(c=>typeof c==='string'&&c&&(category===c||name===c||name.startsWith(c+'・')||name.startsWith(c+'（')||name.startsWith(c+' '))));
+    if(old&&master.some(g=>g.name===old.name))return old.name
+  }
+  return GROUP_NONE
+}
+function preserveUnlinkedFixed(x){return !x.group&&!fixedFee(x)?{...x,group:fixedGroup(x)}:x}
+function fixedGroupOptions(p){return categoryOptions()}
 function fixedGrouped(p){
-  const groups=new Map();
-  for(const x of p.fixed||[]){const key=fixedGroup(x);if(!groups.has(key))groups.set(key,{key,name:key,amount:0,items:[]});const g=groups.get(key);g.items.push(x);g.amount+=lifeNum(x.amount)}
-  return [...groups.values()].sort((a,b)=>b.amount-a.amount||a.name.localeCompare(b.name,'ja'))
+  const groups=new Map(),master=categoryMaster(),order=categoryOptions(master);
+  for(const x of p.fixed||[]){const key=fixedGroup(x,master);if(!groups.has(key))groups.set(key,{key,name:key,amount:0,items:[]});const g=groups.get(key);g.items.push(x);g.amount+=lifeNum(x.amount)}
+  return [...groups.values()].sort((a,b)=>order.indexOf(a.key)-order.indexOf(b.key))
 }
 const fixedPal=['#477ed0','#ed9b36','#38a78b','#d96a76','#8465ca','#40a5c5','#b68a49','#7aa344','#ce77a4','#677e9b','#c96a44','#81a4e6','#4c9182','#9a86b7','#ad875d','#687f38'];
-function fixedDonut(items,kind,label){
+function fixedDonut(items,kind,label,centerTotal=null){
   const total=items.reduce((s,x)=>s+lifeNum(x.amount),0);if(total<=0)return '<p class="note">金額のある明細はありません。</p>';
-  let off=0;const attr=kind==='group'?'data-fixed-group':'data-fixed-record';
+  let off=0;const attr=kind==='home'?'data-pie-index':kind==='group'?'data-fixed-group':'data-fixed-record';
   const point=(p,r)=>{const a=(p/100*2*Math.PI)-Math.PI/2;return (60+r*Math.cos(a)).toFixed(5)+' '+(60+r*Math.sin(a)).toFixed(5)};
   const arcs=items.map((x,i)=>{const part=lifeNum(x.amount)/total*100;if(!part)return '';const pos=off;off+=part;const outer=52.5,inner=33.5,large=part>50?1:0;
     const path=part>=99.999999?`M60 ${60-outer} A${outer} ${outer} 0 1 1 60 ${60+outer} A${outer} ${outer} 0 1 1 60 ${60-outer} Z M60 ${60-inner} A${inner} ${inner} 0 1 0 60 ${60+inner} A${inner} ${inner} 0 1 0 60 ${60-inner} Z`:`M${point(pos,outer)} A${outer} ${outer} 0 ${large} 1 ${point(off,outer)} L${point(off,inner)} A${inner} ${inner} 0 ${large} 0 ${point(pos,inner)} Z`;
     return `<path d="${path}" fill="${fixedPal[i%fixedPal.length]}" fill-rule="evenodd" pointer-events="visiblePainted" role="button" tabindex="0" ${attr}="${esc(x.key)}" aria-label="${esc(x.name+' '+yen(x.amount))}"><title>${esc(x.name+' '+yen(x.amount)+'・'+part.toFixed(1)+'%')}</title></path>`}).join('');
-  return `<svg class="fixed-chart" viewBox="0 0 120 120" aria-label="${esc(label)}の円グラフ"><circle cx="60" cy="60" r="43" fill="none" stroke="var(--line)" stroke-width="19"/>${arcs}<text x="60" y="56" text-anchor="middle" font-size="7" fill="var(--sub)" pointer-events="none">月額合計</text><text x="60" y="69" text-anchor="middle" font-size="${Math.min(11,77/Math.max(1,yen(total).length))}" font-weight="700" fill="var(--tx)" pointer-events="none">${yen(total)}</text></svg>`
+  return `<svg class="fixed-chart" viewBox="0 0 120 120" aria-label="${esc(label)}の円グラフ"><circle cx="60" cy="60" r="43" fill="none" stroke="var(--line)" stroke-width="19"/>${arcs}<text x="60" y="56" text-anchor="middle" font-size="7" fill="var(--sub)" pointer-events="none">${kind==='home'?'支出合計':'月額合計'}</text><text x="60" y="69" text-anchor="middle" font-size="${Math.min(11,77/Math.max(1,yen(centerTotal??total).length))}" font-weight="700" fill="var(--tx)" pointer-events="none">${yen(centerTotal??total)}</text></svg>`
 }
 function fixedBreakdown(p){
   const groups=fixedGrouped(p),selected=groups.find(g=>g.key===fixedDrill);
@@ -451,7 +509,7 @@ function obligationView(m,fixed){const q=loanTotals(m),loan=q.total,total=fixed+
   return `<div class="card"><h4>${ml(m)}の固定費・ローン</h4><span class="note">毎月の支払必要額（登録内容ベース）</span><b style="display:block;font-size:27px">${yen(total)}</b>${graphBox('obligations',`<div style="display:flex;height:12px;overflow:hidden;border-radius:9px;background:var(--line)"><i style="width:${fp}%;background:#528fcf"></i><i style="width:${total>0?100-fp:0}%;background:#d4a64d"></i></div><div class="vizlegend"><span><i style="background:#528fcf"></i>固定費</span><span><i style="background:#d4a64d"></i>ローン</span></div>`)}<div class="row"><span>固定費・サブスクリプション</span><b>${yen(fixed)}</b></div><div class="row"><span>ローン返済<small>明細連動 ${yen(q.linked)} ／ 自動計上 ${yen(q.auto)}</small></span><b>${yen(loan)}</b></div><p class="note">管理用の合計です。家計簿の支出や残高には追加計上しません。未登録の返済は含まれません。</p><button class="btn" data-life-loans>ローン管理へ</button></div>`
 }
 function life(){const {p,m,c,cash,avg,cost,pending,free,months}=lifeMetrics();const fixed=(p.fixed||[]).reduce((s,x)=>s+lifeNum(x.amount),0),gap=cost-lifeNum(p.benefit),fund=p.fund==null?Math.max(0,cash-Math.max(0,pending)-lifeNum(p.extra)):lifeNum(p.fund),age=lifeNum(p.age),ret=lifeNum(p.retire),future=lifeNum(p.assets)+Math.max(0,ret-age)*12*lifeNum(p.saving),short=lifeNum(p.retCost)-lifeNum(p.pension);const row=(n,v)=>`<div class="row"><span>${esc(n)}</span><b>${v}</b></div>`;const btn=(k,n)=>`<button class="btn" data-life-edit="${k}">${n}</button>`;const medYear=cur.slice(0,4),med=S.tx.filter(t=>t.m.startsWith(medYear)&&t.type==='exp'&&(p.medCats||[]).includes(t.item)).reduce((s,t)=>s+t.amt,0);return `<div class="hero"><small>LIFE & FINANCIAL PLANNING · ${ml(m)}</small><b>${yen(free)}</b><small>自由資金の目安（当月末予測）</small></div><div class="card"><h4>使えるお金</h4>${graphBox('free',graphMeter(free,cash,'月末予測残高に対する自由資金の割合：'+(cash>0?(free/cash*100).toFixed(1)+'%':'算出不可')))}${row('当月末予測残高',yen(cash))}${row('翌月以降の登録済カード支払い',yen(pending))}${row('未登録の支払い予定',yen(lifeNum(p.extra)))}${row('確保する貯蓄',yen(lifeNum(p.reserve)))}<p class="note">登録済の当月支払いは残高に反映済み。未登録分のみ追加設定してください。カードの引落口座未設定分などは別途確認が必要です。</p>${btn('cash','資金条件を設定')}</div><div class="card"><h4>生活防衛資金</h4>${defenseView(p,cost,gap,fund,row)}${row('生活資金',yen(fund))}${row('月間生活費',yen(cost))}${row('月間手当等',yen(lifeNum(p.benefit)))}${row('生活維持期間',cost<=0?'生活費を設定':gap<=0?'収入で維持可能':(fund/gap).toFixed(1)+'か月')}<p class="note">過去の記録がある完了月（最大3か月、${months.length}か月分）の支出から貯蓄を除いた平均：${yen(avg)}。未入力月は除外。</p>${btn('defense','生活費・手当を設定')}</div>${obligationView(m,fixed)}<div class="card"><h4>固定費・サブスクリプション</h4>${row('月額合計',yen(fixed))}${row('年間換算',yen(fixed*12))}<div class="fixed-breakdown" id="fixed_breakdown">${fixedBreakdown(p)}</div>${btn('fixed','固定費を追加')}<p class="note">管理用の一覧です。家計簿への自動登録は行いません。</p></div><div class="card"><h4>積立・目標</h4>${graphBox('goals',`<div class="vizgoals">${(p.goals||[]).map(x=>`<div>${graphRing(lifeNum(x.saved),lifeNum(x.amount))}<small>${esc(x.name)}</small></div>`).join('')}</div>`)}${(p.goals||[]).map(x=>`<button class="life-record" data-life-record="goals:${esc(x.id)}"><span>${esc(x.name)}<small>${esc(x.date||'期限未設定')}</small></span><b>${yen(x.saved)} / ${yen(x.amount)}</b></button><div class="bar"><i style="width:${Math.min(100,100*lifeNum(x.saved)/Math.max(1,lifeNum(x.amount)))}%"></i></div>`).join('')}${btn('goals','目標を追加')}</div><div class="card"><h4>老後生活シミュレーション</h4>${retireGraph(p,age,ret,future,short)}${row('退職時の予想資産',p.age==null?'未設定':yen(future))}${row('退職後の月間不足額',p.age==null?'未設定':yen(Math.max(0,short)))}${row('資産維持の目安',p.age==null?'未設定':short>0?(Math.max(age,ret)+future/short/12).toFixed(1)+'歳':'取り崩し不要')}<p class="note">税・物価・運用益・臨時支出を含まない簡易試算です。金額は手取りベースで設定。</p>${btn('retire','老後の条件を設定')}</div><div class="card"><h4>資産推移（月末予測）</h4>${assetGraph(m)}${Array.from({length:6},(_,i)=>mf(mi(m)-5+i)).filter(x=>x>=S.start).map(x=>{const q=calc(x),a=S.accs.filter(a=>a!==S.ext).reduce((s,k)=>s+(q.bal[k]||0),0),l=S.loans.reduce((s,l)=>s+loanInfo(l,x).rest,0),cc=S.tx.filter(t=>t.type==='exp'&&t.m<=x&&t.acc.startsWith('c:')).reduce((s,t)=>{const cd=S.cards.find(z=>'c:'+z.id===t.acc);return cd&&(t.dueDate?mi(t.dueDate.slice(0,7)):mi(t.m)+cd.delay)>mi(x)?s+t.amt:s},0);return row(ml(x),yen(a-l-cc))}).join('')}<p class="note">登録口座残高 − ローン残債 − 未到来カード支払い。未登録資産は含みません。</p></div><div class="card"><h4>医療費管理</h4>${monthNav()}${row(medYear+'年の医療費',yen(med))}<p class="note">選択費目：${esc((p.medCats||[]).join('、')||'未設定')}。医療費控除対象額とは異なります。</p>${btn('medical','医療費の費目を選択')}</div><div class="card"><h4>契約・更新管理</h4>${(p.contracts||[]).slice().sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999')).map(x=>`<button class="life-record" data-life-record="contracts:${esc(x.id)}"><span>${esc(x.name)}<small>${esc(x.note||'')}</small></span><b>${esc(x.date||'未設定')}</b></button>`).join('')}${btn('contracts','契約・保証期限を追加')}<p class="note">期限の一覧管理です。端末通知は行いません。</p></div>`}
-function editLife(k,id){const p=lifeData(),n=(k,l)=>({k,l,t:'number'}),t=(k,l)=>({k,l,t:'text'}),d=(k,l)=>({k,l,t:'date'});const defs={cash:['資金条件',[n('reserve','確保する貯蓄'),n('extra','未登録の支払い予定')]],defense:['生活防衛資金',[n('fund','生活資金（空欄で自動）'),n('cost','月間生活費（空欄で自動）'),n('benefit','月間手当等'),n('defenseTarget','目標生活維持期間（か月）')]],retire:['老後の条件',[n('age','現在の年齢'),n('retire','退職年齢'),n('assets','現在の資産'),n('saving','毎月の貯蓄'),n('pension','月間年金'),n('retCost','退職後の月間生活費')]],fixed:['固定費',[{k:'group',l:'大項目',t:'sel',o:fixedGroupOptions(p)},t('newGroup','新規大項目（任意）'),t('name','名称'),n('amount','月額'),n('payDay','毎月の支払日（1〜31）'),{k:'payAcc',l:'支払方法',t:'sel',o:[['','未設定'],...S.accs.filter(a=>a!==S.ext),...S.cards.map(c=>['c:'+c.id,c.name+(c.linkedMethod?'（連携支払）':'（カード）')])]},d('date','契約更新日')]],goals:['積立目標',[t('name','名称'),n('amount','目標金額'),n('saved','積立済額'),d('date','期限')]],contracts:['契約・保証',[t('name','名称'),d('date','更新・保証期限'),t('note','備考')]]};if(k==='medical'){const fs=S.exp.map((x,i)=>({k:'m'+i,l:esc(x),t:'chk'}));openForm('医療費の費目',()=>fs,Object.fromEntries(S.exp.map((x,i)=>['m'+i,(p.medCats||[]).includes(x)])),v=>{S.life={...p,medCats:S.exp.filter((x,i)=>v['m'+i])}});return}const def=defs[k];if(!def)return;const arr=['fixed','goals','contracts'].includes(k),ex=arr?(p[k]||[]).find(x=>x.id===id):null;const v=arr?{...ex}:Object.fromEntries(def[1].map(f=>[f.k,f.k==='defenseTarget'?(p[f.k]??12):p[f.k]]));if(k==='fixed'){v.group=ex?fixedGroup(ex):fixedDrill||'未分類';v.newGroup=''}openForm(k==='fixed'?(ex?'固定費を編集':'固定費を追加'):def[0],()=>def[1],v,v=>{for(const f of def[1])if(f.t==='number'&&v[f.k]!==''&&(!Number.isFinite(v[f.k])||v[f.k]<0)){toast('0以上の数値を入力してください');return false}if(arr&&!String(v.name||'').trim()){toast('名称を入力してください');return false}if(k==='defense'&&(!Number.isInteger(v.defenseTarget)||v.defenseTarget<=0)){toast('目標期間は1以上の整数で入力してください');return false}if(k==='fixed'&&v.payDay!==''&&(!Number.isInteger(v.payDay)||v.payDay<1||v.payDay>31)){toast('毎月の支払日は1〜31、または空欄にしてください');return false}if(k==='goals'&&!(v.amount>0)){toast('目標金額を入力してください');return false}if(k==='retire'&&(def[1].some(f=>v[f.k]==='')||v.age<0||v.retire<v.age||v.retire>120)){toast('すべての条件と正しい年齢を入力してください');return false}const values=Object.fromEntries(def[1].map(f=>[f.k,v[f.k]===''&&f.t==='number'?null:v[f.k]]));if(k==='fixed'){values.group=String(v.newGroup||'').trim()||v.group||'未分類';delete values.newGroup;if(fixedDrill!==null)fixedDrill=values.group}S.life=arr?{...p,[k]:[...(p[k]||[]).filter(x=>x.id!==id),{...values,id:ex?.id||uid()}]}:{...p,...values}},ex?()=>{S.life={...p,[k]:p[k].filter(x=>x.id!==id)}}:null,{layout:k==='fixed'?'fixed':''})}
+function editLife(k,id){const p=lifeData(),n=(k,l)=>({k,l,t:'number'}),t=(k,l)=>({k,l,t:'text'}),d=(k,l)=>({k,l,t:'date'});const defs={cash:['資金条件',[n('reserve','確保する貯蓄'),n('extra','未登録の支払い予定')]],defense:['生活防衛資金',[n('fund','生活資金（空欄で自動）'),n('cost','月間生活費（空欄で自動）'),n('benefit','月間手当等'),n('defenseTarget','目標生活維持期間（か月）')]],retire:['老後の条件',[n('age','現在の年齢'),n('retire','退職年齢'),n('assets','現在の資産'),n('saving','毎月の貯蓄'),n('pension','月間年金'),n('retCost','退職後の月間生活費')]],fixed:['固定費',[{k:'group',l:'大項目',t:'sel',o:fixedGroupOptions(p)},t('newGroup','新規大項目（任意）'),t('name','名称'),n('amount','月額'),n('payDay','毎月の支払日（1〜31）'),{k:'payAcc',l:'支払方法',t:'sel',o:[['','未設定'],...S.accs.filter(a=>a!==S.ext),...S.cards.map(c=>['c:'+c.id,c.name+(c.linkedMethod?'（連携支払）':'（カード）')])]},d('date','契約更新日')]],goals:['積立目標',[t('name','名称'),n('amount','目標金額'),n('saved','積立済額'),d('date','期限')]],contracts:['契約・保証',[t('name','名称'),d('date','更新・保証期限'),t('note','備考')]]};if(k==='medical'){const fs=S.exp.map((x,i)=>({k:'m'+i,l:esc(x),t:'chk'}));openForm('医療費の費目',()=>fs,Object.fromEntries(S.exp.map((x,i)=>['m'+i,(p.medCats||[]).includes(x)])),v=>{S.life={...p,medCats:S.exp.filter((x,i)=>v['m'+i])}});return}const def=defs[k];if(!def)return;const arr=['fixed','goals','contracts'].includes(k),ex=arr?(p[k]||[]).find(x=>x.id===id):null;const v=arr?{...ex}:Object.fromEntries(def[1].map(f=>[f.k,f.k==='defenseTarget'?(p[f.k]??12):p[f.k]]));if(k==='fixed'){v.group=ex?fixedGroup(ex):fixedDrill||'未分類';v.newGroup=''}openForm(k==='fixed'?(ex?'固定費を編集':'固定費を追加'):def[0],()=>def[1],v,v=>{for(const f of def[1])if(f.t==='number'&&v[f.k]!==''&&(!Number.isFinite(v[f.k])||v[f.k]<0)){toast('0以上の数値を入力してください');return false}if(arr&&!String(v.name||'').trim()){toast('名称を入力してください');return false}if(k==='defense'&&(!Number.isInteger(v.defenseTarget)||v.defenseTarget<=0)){toast('目標期間は1以上の整数で入力してください');return false}if(k==='fixed'&&v.payDay!==''&&(!Number.isInteger(v.payDay)||v.payDay<1||v.payDay>31)){toast('毎月の支払日は1〜31、または空欄にしてください');return false}if(k==='goals'&&!(v.amount>0)){toast('目標金額を入力してください');return false}if(k==='retire'&&(def[1].some(f=>v[f.k]==='')||v.age<0||v.retire<v.age||v.retire>120)){toast('すべての条件と正しい年齢を入力してください');return false}const values=Object.fromEntries(def[1].map(f=>[f.k,v[f.k]===''&&f.t==='number'?null:v[f.k]]));if(k==='fixed'){const chosen=String(v.newGroup||'').trim()||v.group||GROUP_NONE;const master=categoryMaster();if(chosen!==GROUP_NONE&&!master.some(g=>g.name===chosen))master.push({name:chosen,inc:[],exp:[],xi:[]});if(!Array.isArray(S.categoryGroups)&&p.fixed)p.fixed=p.fixed.map(preserveUnlinkedFixed);S.categoryGroups=master;delete values.newGroup;if(ex&&!ex.group&&fixedFee(ex)&&chosen===fixedGroup(ex,master)&&!String(v.newGroup||'').trim())delete values.group;else values.group=chosen;if(fixedDrill!==null)fixedDrill=chosen}const record={...ex,...values,id:ex?.id||uid()};if(k==='fixed'&&!Object.prototype.hasOwnProperty.call(values,'group'))delete record.group;S.life=arr?{...p,[k]:[...(p[k]||[]).filter(x=>x.id!==id),record]}:{...p,...values}},ex?()=>{S.life={...p,[k]:p[k].filter(x=>x.id!==id)}}:null,{layout:k==='fixed'?'fixed':''})}
 
 function render(){
   const v={home,list,loans,settings,imports,life}[view]();
@@ -519,7 +577,7 @@ function entryFields(v){
   const f=[{k:'type',t:'seg',o:[['inc','収入'],['exp','支出'],['xfer','口座振替']]}];
   const lst=v.type==='inc'?S.inc:v.type==='exp'?S.exp:S.xi;
   if(!lst.includes(v.item))v.item=lst[0];
-  f.push({k:'d',t:'date',l:'日付'},{k:'amt',t:'number',l:'金額'},{k:'item',t:'sel',l:'費目',o:lst},{k:'newItem',t:'text',l:'新規費目'},
+  f.push({k:'d',t:'date',l:'日付'},{k:'amt',t:'number',l:'金額'},{k:'item',t:'sel',l:'費目',o:lst.map(n=>[n,categoryGroup(v.type==='xfer'?'xi':v.type,n)+' / '+n])},{k:'newItem',t:'text',l:'新規費目'},
     {k:'acc',t:'sel',l:v.type==='xfer'?'元の口座':v.type==='exp'?'支払方法':'入金口座',o:v.type==='exp'?[...S.accs,...S.cards.map(c=>['c:'+c.id,c.name+(c.linkedMethod?'（連携支払）':'（カード）')])]:S.accs});
   if(v.type==='xfer')f.push({k:'to',t:'sel',l:'先の口座',o:S.accs},{k:'asExp',t:'chk',l:'支出として集計する'});
   if(v.type==='exp'){f.push({k:'loanPayment',t:'chk',l:'ローン・分割返済の明細'});if(v.loanPayment)f.push({k:'loanName',t:'text',l:'ローン名（任意）'})}
@@ -565,8 +623,49 @@ function editCard(id){
   },ex?()=>{if(S.tx.some(t=>t.acc==='c:'+id)||(S.life?.fixed||[]).some(x=>x.payAcc==='c:'+id)){toast('使用中のカードは削除できません');return false}S.cards=S.cards.filter(c=>c.id!==id)}:null);
 }
 const IT={inc:'収入',exp:'支出',xi:'口座振替'};
-function itemsBox(){return Object.keys(IT).map(k=>`<div class="ib" data-k="${k}"><b>${IT[k]}</b><ul class="il">${S[k].map((n,i)=>`<li data-i="${i}"><span class="hd">≡</span><span class="nm">${esc(n)}</span><button class="rm" data-rm="${k}:${i}">×</button></li>`).join('')}</ul><div class="ar"><input data-ni="${k}" placeholder="項目を追加"><button class="addi" data-ai="${k}">追加</button></div></div>`).join('')}
-function refreshItems(){const b=$('#items');if(b)b.innerHTML=itemsBox()}
+function itemsBox(){
+  const master=categoryMaster(),opts=categoryOptions(master);
+  const groups=[...master,{name:GROUP_NONE,inc:S.inc.filter(n=>categoryGroup('inc',n,master)===GROUP_NONE),exp:S.exp.filter(n=>categoryGroup('exp',n,master)===GROUP_NONE),xi:S.xi.filter(n=>categoryGroup('xi',n,master)===GROUP_NONE)}];
+  return '<details class="cg-type" data-cg-type="groups"><summary>大項目管理（'+master.length+'件）</summary><p class="note">収入・支出・口座振替・固定費で共通の大項目を使用します。費目の所属は下の一覧で変更できます。</p><div class="cg-tools"><input id="cg_new" placeholder="新しい大項目" maxlength="80"><button type="button" id="cg_add">追加</button></div>'+groups.map((g,i)=>{
+    const count=GROUP_TYPES.reduce((n,k)=>n+g[k].length,0),fixed=(S.life?.fixed||[]).filter(x=>fixedGroup(x,master)===g.name).length;
+    return `<div class="cg-group"><div class="cg-head"><b>${esc(g.name)}</b><span class="note">${count}費目・固定費${fixed}件</span></div>${g.name===GROUP_NONE?'':`<div class="cg-actions"><button data-cg-move="${i}" data-dir="-1" ${i===0?'disabled':''} aria-label="上に移動">↑</button><button data-cg-move="${i}" data-dir="1" ${i===master.length-1?'disabled':''} aria-label="下に移動">↓</button><button data-cg-rename="${i}">名称変更</button><button data-cg-del="${i}">削除</button></div>`}<details><summary>所属費目・固定費を確認</summary><div class="cg-members">${GROUP_TYPES.filter(k=>g[k].length).map(k=>esc(IT[k]+'：'+g[k].join('、'))).join('<br>')||'所属費目なし'}${fixed?'<br>固定費：'+esc((S.life.fixed||[]).filter(x=>fixedGroup(x,master)===g.name).map(x=>x.name).join('、')):''}</div></details></div>`
+  }).join('')+'</details><div class="cg-head"><b>費目の追加・所属変更</b></div><p class="note">費目の右側で大項目を選択できます。≡をドラッグして費目の順番を変更できます。</p>'+GROUP_TYPES.map(k=>`<details class="cg-type" data-cg-type="${k}" ${k==='exp'?'open':''}><summary>${IT[k]}（${S[k].length}件）</summary><div class="ib" data-k="${k}"><ul class="il">${S[k].map((n,i)=>`<li class="cg-fee" data-i="${i}"><span class="hd">≡</span><span class="nm">${esc(n)}</span><select aria-label="${esc(n)}の大項目" data-cg-fee="${k}:${i}">${opts.map(g=>`<option value="${esc(g)}" ${categoryGroup(k,n,master)===g?'selected':''}>${esc(g)}</option>`).join('')}</select><button class="rm" data-rm="${k}:${i}" aria-label="${esc(n)}を削除">×</button></li>`).join('')}</ul><div class="ar"><input data-ni="${k}" placeholder="費目を追加"><button class="addi" data-ai="${k}">追加</button></div></div></details>`).join('')
+}
+function refreshItems(){const b=$('#items');if(!b)return;const opened=[...b.querySelectorAll('[data-cg-type][open]')].map(x=>x.dataset.cgType);b.innerHTML=itemsBox();b.querySelectorAll('[data-cg-type]').forEach(x=>x.open=opened.includes(x.dataset.cgType))}
+function commitCategory(master,fixed){
+  const before=JSON.stringify(S),next={...S,categoryGroups:master};
+  if(S.life?.fixed)next.life={...S.life,fixed:fixed||S.life.fixed.map(preserveUnlinkedFixed)};
+  try{localStorage.setItem(KEY,JSON.stringify(next))}catch(e){toast('保存できませんでした。変更していません');return false}
+  S=next;const bk=$('#bk');if(bk&&bk.value===before){bk.value=JSON.stringify(S);$('#bk_preview').textContent='現在のデータ：'+backupSummary(S)}
+  refreshItems();return true
+}
+function changeCategory(action,i,dir){
+  const master=categoryMaster(),g=master[i];
+  if(action==='add'){
+    const name=$('#cg_new').value.trim();if(!name||categoryOptions(master).includes(name)){toast('空欄・重複しない名称を入力してください');return}
+    master.push({name,inc:[],exp:[],xi:[]});if(commitCategory(master))toast('大項目を追加しました');return
+  }
+  if(!g)return;
+  if(action==='move'){const j=i+dir;if(j<0||j>=master.length)return;[master[i],master[j]]=[master[j],master[i]];commitCategory(master);return}
+  if(action==='rename'){
+    const name=prompt('大項目の新しい名称',g.name)?.trim();if(!name||name===g.name)return;
+    if(categoryOptions(master).includes(name)){toast('同名の大項目が存在します');return}
+    const old=g.name;g.name=name;const fixed=(S.life?.fixed||[]).map(preserveUnlinkedFixed).map(x=>x.group===old?{...x,group:name}:x);
+    if(commitCategory(master,fixed))toast('名称を変更しました');return
+  }
+  if(action==='delete'){
+    if(!confirm('「'+g.name+'」を削除しますか？所属する費目・固定費は未分類になります。明細や金額は削除されません。'))return;
+    const fixed=(S.life?.fixed||[]).map(preserveUnlinkedFixed).map(x=>x.group===g.name?{...x,group:GROUP_NONE}:x);
+    master.splice(i,1);if(commitCategory(master,fixed))toast('大項目を削除しました')
+  }
+}
+document.addEventListener('change',e=>{
+  const code=e.target.dataset.cgFee;if(!code)return;
+  const [k,i]=code.split(':'),n=S[k]?.[+i],master=categoryMaster(),dest=e.target.value;if(!n||!categoryOptions(master).includes(dest))return;
+  for(const g of master)g[k]=g[k].filter(x=>x!==n);
+  const g=master.find(x=>x.name===dest);if(g)g[k].push(n);
+  if(!commitCategory(master))refreshItems()
+});
 let drag=null;
 document.addEventListener('pointerdown',e=>{const h=e.target.closest('.hd');if(!h)return;const li=h.closest('li');drag={li,k:li.closest('.ib').dataset.k};li.classList.add('dg');try{h.setPointerCapture(e.pointerId)}catch(x){}e.preventDefault()});
 document.addEventListener('pointermove',e=>{if(!drag)return;const el=document.elementFromPoint(e.clientX,e.clientY);const t=el&&el.closest('li[data-i]');
@@ -625,13 +724,16 @@ function applyBackup(onlyMasters=false){
     // Repair only missing card references where an unambiguous same-name match exists.
     next.tx=next.tx.map(t=>t.type==='exp'&&aliases.has(t.acc)?{...t,acc:aliases.get(t.acc)}:t);
     for(const k of ['inc','exp','xi'])next[k]=[...new Set([...next[k],...d[k]])];
+    const cm=categoryMaster(S),incoming=categoryMaster(d);
+    for(const group of incoming){let target=cm.find(g=>g.name===group.name);if(!target){target={name:group.name,inc:[],exp:[],xi:[]};cm.push(target)}for(const k of GROUP_TYPES)for(const n of group[k])if(!S[k].includes(n)&&next[k].includes(n)&&!cm.some(g=>g[k].includes(n)))target[k].push(n)}
+    next.categoryGroups=cm;if(S.life?.fixed)next.life={...S.life,fixed:S.life.fixed.map(preserveUnlinkedFixed)};
     added=`追加：口座${next.accs.length-S.accs.length}件、カード・連携支払方法${next.cards.length-S.cards.length}件、収入費目${next.inc.length-S.inc.length}件、支出費目${next.exp.length-S.exp.length}件`;
   }
   const msg=onlyMasters?added+'。明細と既存の開始残高は保持し、新規口座の開始残高は0円とします。追加しますか？':'現在の家計簿データを全て置き換えます。\n'+backupSummary(next)+'\n復元しますか？';
   if(!confirm(msg))return;
   try{localStorage.setItem(KEY,JSON.stringify(next))}catch(e){toast('保存できませんでした。現在のデータは変更していません');return}
   S=next;
-  if(!onlyMasters){fixedDrill=null;pieFilter=null;graphReturn=null;flt=null;selectedDay='';if(cur<S.start)cur=S.start;}
+  if(!onlyMasters){homeGroup=null;fixedDrill=null;pieFilter=null;graphReturn=null;flt=null;selectedDay='';if(cur<S.start)cur=S.start;}
   render();
   $('#bk_preview').textContent=(onlyMasters?added+'。追加済み：':'復元済み：')+backupSummary(S);
   toast(onlyMasters?'マスターを追加しました':'明細とマスターを復元しました')
@@ -1233,12 +1335,13 @@ function drawPayPayReview(out,rows){
   refresh();
 }
 
-document.addEventListener('keydown',e=>{if(e.target.matches('[data-pie-index],svg [data-fixed-group],svg [data-fixed-record]')&&(e.key==='Enter'||e.key===' ')){e.preventDefault();e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}))}});
+document.addEventListener('keydown',e=>{if(e.target.id==='cg_new'&&e.key==='Enter'){e.preventDefault();changeCategory('add');return}if(e.target.matches('svg [data-pie-index],svg [data-fixed-group],svg [data-fixed-record]')&&(e.key==='Enter'||e.key===' ')){e.preventDefault();e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}))}});
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
   const g=s=>e.target.closest(s);
   let el;
-  if(el=g('[data-pie-index]')){rememberGraph('pie');pieFilter=pieGroups[+el.dataset.pieIndex];view='list';flt=null;selectedDay='';render();window.scrollTo(0,0)}
+  if(el=g('[data-pie-index]')){const item=pieGroups[+el.dataset.pieIndex];if(!item)return;if(homeGroup===null){showHomeGroup(item.name);return}rememberGraph('pie');pieFilter=item;view='list';flt=null;selectedDay='';render();window.scrollTo(0,0)}
+  else if(g('[data-home-group-back]'))showHomeGroup(null)
   else if(g('#graph_back')){returnToGraph()}
   else if(el=g('[data-graph-month]')){rememberGraph('annual');pieFilter=null;cur=el.dataset.graphMonth;view='list';flt=null;selectedDay='';render();window.scrollTo(0,0)}
   else if(el=g('[data-asset-range]')){assetRange=+el.dataset.assetRange;render()}
@@ -1251,7 +1354,7 @@ document.addEventListener('click',e=>{
   else if(el=g('[data-mode]')){listMode=el.dataset.mode;selectedDay='';render()}
   else if(el=g('[data-day]')){selectedDay=el.dataset.day;render()}
   else if(el=g('[data-nav]')){selectedDay='';cur=mf(mi(cur)+ +el.dataset.nav);render()}
-  else if(el=g('[data-t]')){if(el.dataset.t==='home'&&view==='list'&&graphReturn){returnToGraph();return}if(view==='imports')importScroll=window.scrollY;view=el.dataset.t;fixedDrill=null;graphReturn=null;pieFilter=null;flt=null;selectedDay='';render();window.scrollTo(0,view==='imports'?importScroll:0)}
+  else if(el=g('[data-t]')){if(el.dataset.t==='home'&&view==='list'&&graphReturn){returnToGraph();return}if(view==='imports')importScroll=window.scrollY;view=el.dataset.t;homeGroup=null;fixedDrill=null;graphReturn=null;pieFilter=null;flt=null;selectedDay='';render();window.scrollTo(0,view==='imports'?importScroll:0)}
   else if(g('#fab'))editEntry();
   else if(g('#open_pdf'))armPdfImport();
   else if(g('#open_img'))armImageImport();
@@ -1261,7 +1364,11 @@ document.addEventListener('click',e=>{
   else if(el=g('[data-l]'))editLoan(el.dataset.l);
   else if(el=g('[data-f]')){graphReturn=null;pieFilter=null;flt=el.dataset.f;view='list';render();window.scrollTo(0,0)}
   else if(g('#fclr')){flt=null;render()}
-  else if(el=g('[data-rm]')){const p=el.dataset.rm.split(':');S[p[0]].splice(+p[1],1);save();refreshItems()}
+  else if(g('#cg_add'))changeCategory('add');
+  else if(el=g('[data-cg-move]'))changeCategory('move',+el.dataset.cgMove,+el.dataset.dir);
+  else if(el=g('[data-cg-rename]'))changeCategory('rename',+el.dataset.cgRename);
+  else if(el=g('[data-cg-del]'))changeCategory('delete',+el.dataset.cgDel);
+  else if(el=g('[data-rm]')){const [k,i]=el.dataset.rm.split(':'),name=S[k][+i];if(S.tx.some(t=>t.type===(k==='xi'?'xfer':k)&&t.item===name)||(k==='exp'&&((S.life?.medCats||[]).includes(name)||(S.life?.fixed||[]).some(x=>x.category===name||x.name===name||String(x.name).startsWith(name+'・'))))){toast('使用中の費目は削除できません');return}if(!confirm('「'+name+'」を削除しますか？'))return;const master=categoryMaster();master.forEach(g=>g[k]=g[k].filter(n=>n!==name));if(S.life?.fixed)S.life={...S.life,fixed:S.life.fixed.map(preserveUnlinkedFixed)};S[k].splice(+i,1);S.categoryGroups=master;save();refreshItems()}
   else if(el=g('[data-ai]')){const k=el.dataset.ai,inp=document.querySelector('[data-ni="'+k+'"]'),n=inp.value.trim();if(n&&!S[k].includes(n)){S[k].push(n);save();refreshItems()}else if(n)toast('すでにあります')}
   else if(el=g('[data-c]'))editCard(el.dataset.c);
   else if(g('#addcard'))editCard();
@@ -1290,7 +1397,7 @@ document.addEventListener('click',e=>{
   else if(g('#bk_load'))applyBackup(false);
   else if(g('#bk_master'))applyBackup(true);
   else if(g('#clr')){arm(g('#clr'),'もう一度押すと全データを削除',()=>{S.tx=[];S.loans=[];delete S.life;save();render();toast('削除しました')})}
-  else if(g('#reset')){arm(g('#reset'),'もう一度押すと初期化します',()=>{S=seed();save();render();toast('初期化しました')})}
+  else if(g('#reset')){arm(g('#reset'),'もう一度押すと初期化します',()=>{S=seed();homeGroup=null;fixedDrill=null;save();render();toast('初期化しました')})}
 });
 document.addEventListener('toggle',e=>{if(e.target.matches?.('[data-group]')){const d=e.target.dataset.group;if(e.target.open)collapsed.delete(d);else collapsed.add(d)}},true);
 render();

@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="家計簿">
 <title>家計簿</title>
-<!-- V8.6.4: 明細連動ローンの終了予定日を明細に統合 -->
+<!-- V8.6.5: 自動計上ローンを日付別明細・カレンダーへ統合 -->
 <style>
 :root{--bg:#f3f5f9;--card:#fff;--tx:#1c2430;--sub:#6b7686;--ac:#2f6fed;--line:#e3e7ee;--neg:#d6453d;--pos:#1f9d62;--hero:#2f6fed;color-scheme:light;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -194,6 +194,9 @@ html.entry-open body{position:fixed;top:var(--entry-scroll-top,0px);left:0;right
 .linked-end-note{padding-left:calc(26% + 10px);margin:2px 0 5px}
 #ov.entry-detail #loan_end_preview{padding:5px 4px;text-align:right;color:var(--sub);font-size:12px;margin:0}
 #ov.entry-detail #f_months[readonly]{color:var(--sub)}
+.auto-loan-tag{display:inline-block;font-size:10px;font-weight:700;border:1px solid var(--line);border-radius:5px;padding:2px 5px;color:var(--ac);white-space:nowrap;vertical-align:middle;margin-left:5px}
+.auto-loan-row{cursor:pointer}
+.auto-loan-row .auto-loan-sub{color:var(--sub);font-size:12px}
 </style>
 </head>
 <body>
@@ -265,6 +268,13 @@ function loanEndLabel(l){
   const q=loanInfo(l,l.start);
   return isLoanDate(l.endDate)&&l.endDate.slice(0,7)===q.end?loanDateLabel(l.endDate):ml(q.end)+'（日付未設定）'
 }
+function loanPayDay(l){const n=Number(l.payDay);return l.payDay!==''&&l.payDay!=null&&Number.isInteger(n)&&n>=1&&n<=31?n:null}
+function loanPayDate(l,m){
+  const q=loanInfo(l,m),day=loanPayDay(l),last=new Date(+m.slice(0,4),+m.slice(5),0).getDate();
+  if(q.end===m&&isLoanDate(l.endDate)&&l.endDate.slice(0,7)===m)return {date:l.endDate,provisional:false};
+  return {date:m+'-'+String(Math.min(day??last,last)).padStart(2,'0'),provisional:day===null}
+}
+function loanPayLabel(l){const d=loanPayDay(l);return d===null?'未設定（月末に仮表示）':d===31?'毎月末日':'毎月'+d+'日（短い月は末日）'}
 function loanInfo(l,m){
   const n=loanPeriods(l),mo=l.amount/n,i=mi(m)-mi(l.start);
   return{n,mo,end:mf(mi(l.start)+n-1),active:i>=0&&i<n,paid:Math.max(0,Math.min(n,i+1)),
@@ -354,10 +364,23 @@ function returnToGraph(){
     window.scrollTo(0,Math.max(0,window.scrollY+rect.top-top));
   }else window.scrollTo(0,back.y);
 }
+function autoLoanRows(m){
+  return S.loans.flatMap(l=>{const q=loanInfo(l,m);if(!q.active)return [];
+    const pay=loanPayDate(l,m);
+    return [{autoLoan:true,loanId:l.id,m,d:pay.date,provisional:pay.provisional,type:'exp',item:'ローン・'+l.name,note:l.name,acc:l.acc||'',amt:q.mo,paid:q.paid,periods:q.n}]
+  })
+}
+function autoLoanRow(x,showDate=false){
+  const date=showDate?'<small>'+esc(x.d)+(x.provisional?'（仮日付）':'')+'</small>':'';
+  return `<div class="row auto-loan-row" data-l="${esc(x.loanId)}"><span>${date}<small>ローン　${x.paid}／${x.periods}回</small>${esc(x.note)}<span class="auto-loan-tag">自動計上</span><small class="auto-loan-sub">${esc(x.acc?accName(x.acc):'引落口座なし（残高対象外）')}${x.provisional?' ・ 返済日未設定':''}</small></span><b class="neg">${yen(x.amt)} ›</b></div>`
+}
 function list(){
-  if(pieFilter){const keys=pieFilter.keys,rows=S.tx.filter(x=>x.m===cur&&(x.type==='exp'||x.type==='xfer'&&x.asExp)&&keys.includes(JSON.stringify([x.type,x.item]))).sort((a,b)=>(b.d||b.m).localeCompare(a.d||a.m)),ls=S.loans.map(l=>({l,q:loanInfo(l,cur)})).filter(x=>x.q.active&&keys.includes(JSON.stringify(['loan','ローン・'+x.l.name]))),total=rows.reduce((n,x)=>n+Number(x.amt),0)+ls.reduce((n,x)=>n+x.q.mo,0);return graphBackBar()+monthNav()+`<div class="card"><h4>${esc(pieFilter.name)}の明細</h4><p>${rows.length+ls.length}件　合計 <b>${yen(total)}</b></p>${rows.map(x=>`<div class="row" data-e="${esc(x.id)}"><span><small>${esc(x.d||x.m+'-01')}　${esc(x.item)}</small>${esc(x.note||x.item)}<small>${esc(accName(x.acc))}</small></span><b class="neg">${yen(x.amt)} ›</b></div>`).join('')}${ls.map(x=>`<div class="row" data-l="${esc(x.l.id)}"><span>${esc(x.l.name)}<small>ローン自動計上</small></span><b>${yen(x.q.mo)} ›</b></div>`).join('')}${!rows.length&&!ls.length?'<p class="note">明細はありません。</p>':''}</div>`}
+  if(pieFilter){
+    const keys=pieFilter.keys,rows=[...S.tx.filter(x=>x.m===cur&&(x.type==='exp'||x.type==='xfer'&&x.asExp)&&keys.includes(JSON.stringify([x.type,x.item]))),...autoLoanRows(cur).filter(x=>keys.includes(JSON.stringify(['loan',x.item])))].sort((a,b)=>(b.d||b.m).localeCompare(a.d||a.m)),total=rows.reduce((n,x)=>n+Number(x.amt),0);
+    return graphBackBar()+monthNav()+`<div class="card"><h4>${esc(pieFilter.name)}の明細</h4><p>${rows.length}件　合計 <b>${yen(total)}</b></p>${rows.map(x=>x.autoLoan?autoLoanRow(x,true):`<div class="row" data-e="${esc(x.id)}"><span><small>${esc(x.d||x.m+'-01')}　${esc(x.item)}</small>${esc(x.note||x.item)}<small>${esc(accName(x.acc))}</small></span><b class="neg">${yen(x.amt)} ›</b></div>`).join('')}${!rows.length?'<p class="note">明細はありません。</p>':''}</div>`
+  }
 
-  const t=S.tx.filter(x=>x.m===cur&&(!flt||(flt==='inc'?x.type==='inc':x.type==='exp'||x.asExp)));
+  const allRows=[...S.tx.filter(x=>x.m===cur),...autoLoanRows(cur)],t=allRows.filter(x=>!flt||(flt==='inc'?x.type==='inc':x.type==='exp'||x.type==='xfer'&&x.asExp));
   const q=calc(cur), groups=new Map();
   for(const x of t){const d=x.d||x.m+'-01';if(!groups.has(d))groups.set(d,[]);groups.get(d).push(x)}
   const sums=rows=>[rows.filter(x=>x.type==='inc').reduce((n,x)=>n+Number(x.amt),0),rows.filter(x=>x.type==='exp'||x.type==='xfer'&&x.asExp).reduce((n,x)=>n+Number(x.amt),0)];
@@ -365,12 +388,10 @@ function list(){
   if(flt)h+=`<div class="card">絞り込み：${flt==='inc'?'収入':'支出'} <button id="fclr">解除</button></div>`;
   if(listMode==='calendar'){
     const y=+cur.slice(0,4),m=+cur.slice(5),first=new Date(y,m-1,1).getDay(),n=new Date(y,m,0).getDate();
-    h+='<div class="card"><div class="cal">'+['日','月','火','水','木','金','土'].map(w=>`<span>${w}</span>`).join('')+'<span></span>'.repeat(first)+Array.from({length:n},(_,i)=>{const d=cur+'-'+String(i+1).padStart(2,'0'),r=groups.get(d)||[];const spend=S.tx.filter(x=>(x.d||x.m+'-01')===d&&(x.type==='exp'||x.type==='xfer'&&x.asExp)).reduce((s,x)=>s+Number(x.amt),0);return `<button data-day="${d}" title="${yen(spend)}" style="${graphOn('heat')&&spend>0?`background:color-mix(in srgb,#d56868 ${Math.min(75,15+spend/500)}%,var(--bg))`:''}" class="${selectedDay===d?'on':''}">${i+1}<small>${r.some(x=>x.type==='inc')?'<i class="income">●</i>':''}${r.some(x=>x.type==='exp'||x.asExp)?'<i class="neg">●</i>':''}${r.some(x=>x.type==='xfer'&&!x.asExp)?'◆':''}</small></button>`}).join('')+'</div><p class="note">青：収入　赤：支出　◆：振替（背景色が濃いほど支出が多い）</p><button class="btn" data-day="">全日表示</button></div>';
+    h+='<div class="card"><div class="cal">'+['日','月','火','水','木','金','土'].map(w=>`<span>${w}</span>`).join('')+'<span></span>'.repeat(first)+Array.from({length:n},(_,i)=>{const d=cur+'-'+String(i+1).padStart(2,'0'),r=groups.get(d)||[];const spend=allRows.filter(x=>(x.d||x.m+'-01')===d&&(x.type==='exp'||x.type==='xfer'&&x.asExp)).reduce((s,x)=>s+Number(x.amt),0);return `<button data-day="${d}" title="${yen(spend)}" style="${graphOn('heat')&&spend>0?`background:color-mix(in srgb,#d56868 ${Math.min(75,15+spend/500)}%,var(--bg))`:''}" class="${selectedDay===d?'on':''}">${i+1}<small>${r.some(x=>x.type==='inc')?'<i class="income">●</i>':''}${r.some(x=>x.type==='exp'||x.asExp)?'<i class="neg">●</i>':''}${r.some(x=>x.type==='xfer'&&!x.asExp)?'◆':''}</small></button>`}).join('')+'</div><p class="note">青：収入　赤：支出　◆：振替（背景色が濃いほど支出が多い）</p><button class="btn" data-day="">全日表示</button></div>';
   }
-  for(const [d,r] of [...groups].sort((a,b)=>b[0].localeCompare(a[0]))){if(selectedDay&&d!==selectedDay)continue;const [inc,exp]=sums(r),w=new Date(d+'T12:00:00').getDay();h+=`<details class="card daygroup" data-group="${esc(d)}" ${!collapsed.has(d)||selectedDay===d?'open':''}><summary><strong>${esc(d.slice(8))} <small>${'日月火水木金土'[w]}曜</small></strong><span class="income">${yen(inc)}</span><span class="neg">${yen(exp)}</span></summary>`+r.map(x=>`<div class="row" data-e="${esc(x.id)}"><span><small>${esc(x.item)}</small>${esc(x.note||x.item)}<small>${x.type==='xfer'?esc(x.acc)+' → '+esc(x.to):esc(accName(x.acc))}${x.dueDate?'　引落 '+esc(pdfDate(x.dueDate)):''}</small></span><b class="${x.type==='inc'?'income':x.type==='exp'||x.asExp?'neg':''}">${yen(x.amt)}</b></div>`).join('')+'</details>'}
-  if(!t.length||selectedDay&&!groups.has(selectedDay))h+='<div class="card note">明細はありません。</div>';if(!t.length&&S.tx.some(x=>x.m===mf(mi(cur)-1)))h+='<button class="btn" id="cp">前月の内容をコピー</button>';
-  if(flt!=='inc'&&!selectedDay){const ls=S.loans.map(l=>({l,q:loanInfo(l,cur)})).filter(x=>x.q.active);
-    if(ls.length)h+=`<div class="card"><h4>ローン（自動計上）　${yen(ls.reduce((s,x)=>s+x.q.mo,0))}</h4>`+ls.map(x=>`<div class="row"><span>${esc(x.l.name)}<small>${x.q.paid}／${x.q.n}回</small></span><b>${yen(x.q.mo)}</b></div>`).join('')+'</div>'}
+  for(const [d,r] of [...groups].sort((a,b)=>b[0].localeCompare(a[0]))){if(selectedDay&&d!==selectedDay)continue;const [inc,exp]=sums(r),w=new Date(d+'T12:00:00').getDay();h+=`<details class="card daygroup" data-group="${esc(d)}" ${!collapsed.has(d)||selectedDay===d?'open':''}><summary><strong>${esc(d.slice(8))} <small>${'日月火水木金土'[w]}曜</small></strong><span class="income">${yen(inc)}</span><span class="neg">${yen(exp)}</span></summary>`+r.map(x=>x.autoLoan?autoLoanRow(x):`<div class="row" data-e="${esc(x.id)}"><span><small>${esc(x.item)}</small>${esc(x.note||x.item)}<small>${x.type==='xfer'?esc(x.acc)+' → '+esc(x.to):esc(accName(x.acc))}${x.dueDate?'　引落 '+esc(pdfDate(x.dueDate)):''}</small></span><b class="${x.type==='inc'?'income':x.type==='exp'||x.asExp?'neg':''}">${yen(x.amt)}</b></div>`).join('')+'</details>'}
+  if(!t.length||selectedDay&&!groups.has(selectedDay))h+='<div class="card note">明細はありません。</div>';if(!t.some(x=>!x.autoLoan)&&S.tx.some(x=>x.m===mf(mi(cur)-1)))h+='<button class="btn" id="cp">前月の内容をコピー</button>';
   if(!flt)h+='<div class="card"><h4>コピー</h4><div class="btns"><button id="cpPrev">前月から当月へ</button><button id="cpNext">当月から次月へ</button></div></div>';
   return h;
 }
@@ -416,7 +437,7 @@ function loans(){
   const qtot=loanTotals(cur),tot=qtot.total;
   return monthNav()+`<div class="card"><h4>${ml(cur)}の返済合計</h4><b style="font-size:26px">${yen(tot)}</b><div class="row"><span>明細連動</span><b>${yen(qtot.linked)}</b></div><div class="row"><span>自動計上</span><b>${yen(qtot.auto)}</b></div></div>` +linkedLoanView(cur)+`<div class="card"><h4>自動計上のローン</h4><p class="note">元金と返済期間が分かるローンを登録します。既に明細連動で管理している返済は追加しないでください。</p></div>`+
   S.loans.map(l=>{const q=loanInfo(l,cur);return`<div class="card" data-l="${l.id}"><div class="row" style="border:0;padding:0"><b>${esc(l.name)}</b><span>${q.active?yen(q.mo)+'／月':'<span class="note">返済なし</span>'}</span></div>
-  <div class="note">開始：${ml(l.start)}（${q.n}回）${l.note?'・'+esc(l.note):''}</div><div class="loan-end-label">返済終了予定：<b>${esc(loanEndLabel(l))}</b></div>
+  <div class="note">開始：${ml(l.start)}（${q.n}回）${l.note?'・'+esc(l.note):''}</div><div class="note">返済日：${esc(loanPayLabel(l))}</div><div class="loan-end-label">返済終了予定：<b>${esc(loanEndLabel(l))}</b></div>
   ${graphBox('loan',graphRing(q.paid,q.n)+graphSvg(Array.from({length:Math.min(12,Math.max(1,q.n-q.paid+1))},(_,i)=>{let off=Math.round(i*Math.max(0,q.n-q.paid)/Math.max(1,Math.min(12,q.n-q.paid+1)-1));return {label:mf(mi(cur)+off).slice(2),v:loanInfo(l,mf(mi(cur)+off)).rest}}),[['v','残債','#528fcf']]))}<div class="bar"><i style="width:${q.paid/q.n*100}%"></i></div>
   <div class="row" style="border:0;padding:6px 0 0"><span class="note">${q.paid}／${q.n}回</span><span>残り ${yen(q.rest)}</span></div></div>`}).join('')+`<button class="btn" id="addloan">＋ 自動計上のローンを追加</button>`;
 }
@@ -603,10 +624,10 @@ function openForm(title,fieldsFn,v,onSave,onDel,options={}){
       if(f.t==='sel')return`<label class="fl">${f.l}<select id="${id}">${f.o.map(o=>{const a=Array.isArray(o)?o:[o,o];return`<option value="${esc(a[0])}" ${String(a[0])===String(v[f.k])?'selected':''}>${esc(a[1])}</option>`}).join('')}</select></label>`;
       if(f.t==='chk')return`<label class="fl c"><input type="checkbox" id="${id}" ${v[f.k]?'checked':''}>${f.l}</label>`;
       const input=`<input id="${id}" type="${moneyField(f)?'text':f.t}" ${f.t==='number'?'inputmode="numeric"':''} ${moneyField(f)?'data-money':''} value="${esc(moneyField(f)?moneyText(v[f.k]):v[f.k]==null?'':v[f.k])}">`;
-      if(compactMode&&(moneyField(f)||loanMode&&f.k==='months'))return `<label class="fl">${f.l}<span class="entry-money">${input}<span class="money-unit">${loanMode&&f.k==='months'?'か月':'円'}</span></span></label>`;
+      if(compactMode&&(moneyField(f)||loanMode&&['months','payDay'].includes(f.k)))return `<label class="fl">${f.l}<span class="entry-money">${input}<span class="money-unit">${loanMode&&f.k==='months'?'か月':loanMode&&f.k==='payDay'?'日':'円'}</span></span></label>`;
       if(entryMode&&f.k==='loanEndDate')return `<label class="fl">${f.l}${input}</label><p class="loan-end-note linked-end-note">同じローン名の返済明細に共通。空欄で保存すると解除します。</p>`;
       return `<label class="fl">${f.l}${!compactMode&&moneyField(f)?'（円）':''}${input}</label>`;
-    }).join('')+(loanMode?'<p id="loan_end_preview" role="status"></p><p class="loan-end-note">終了日を入力すると返済期間を自動計算します。日付が不明なら空欄のまま返済期間（月数）を入力できます。</p>':'')+`${v.copyFn?'<div class="btns"><button id="f_c0">当月にコピー</button><button id="f_c1">次月にコピー</button></div>':''}<div class="btns">${onDel?'<button id="f_del" class="danger">削除</button>':''}<button id="f_cancel">閉じる</button><button id="f_ok" class="pri">保存</button></div>`;
+    }).join('')+(loanMode?'<p id="loan_end_preview" role="status"></p><p class="loan-end-note">終了日を入力すると返済期間を自動計算します。毎月の返済日は1〜31日（31は月末）。空欄は月末に仮表示し、最終月は終了予定日を優先します。</p>':'')+`${v.copyFn?'<div class="btns"><button id="f_c0">当月にコピー</button><button id="f_c1">次月にコピー</button></div>':''}<div class="btns">${onDel?'<button id="f_del" class="danger">削除</button>':''}<button id="f_cancel">閉じる</button><button id="f_ok" class="pri">保存</button></div>`;
     const collect=()=>{fs.forEach(f=>{const e=$('#f_'+f.k);if(e)v[f.k]=f.t==='chk'?e.checked:f.t==='number'?(e.value===''?'':+(moneyField(f)?moneyRaw(e.value):e.value)):e.value});if(entryMode&&v.type==='exp'&&v.loanPayment)syncEntryLoanDate(v)};
     if(entryMode&&$('#f_loanEndDate')){
       const update=()=>{collect();$('#f_loanEndDate').value=v.loanEndDate||''};
@@ -657,7 +678,7 @@ function editEntry(id){
   },ex?()=>{S.tx=S.tx.filter(t=>t.id!==id)}:null);
 }
 function loanFields(){
-  return [{k:'name',t:'text',l:'用途'},{k:'amount',t:'number',l:'金額'},{k:'start',t:'month',l:'開始月'},{k:'endDate',t:'date',l:'終了予定日'},{k:'months',t:'number',l:'返済期間'},{k:'acc',t:'sel',l:'引落口座',o:[['','なし（残高対象外）'],...S.accs.filter(a=>a!==S.ext)]},{k:'note',t:'text',l:'備考'}];
+  return [{k:'name',t:'text',l:'用途'},{k:'amount',t:'number',l:'金額'},{k:'start',t:'month',l:'開始月'},{k:'payDay',t:'number',l:'毎月の返済日'},{k:'endDate',t:'date',l:'終了予定日'},{k:'months',t:'number',l:'返済期間'},{k:'acc',t:'sel',l:'引落口座',o:[['','なし（残高対象外）'],...S.accs.filter(a=>a!==S.ext)]},{k:'note',t:'text',l:'備考'}];
 }
 function updateLoanEndForm(){
   const start=$('#f_start').value,end=$('#f_endDate').value,months=$('#f_months'),preview=$('#loan_end_preview');
@@ -673,14 +694,15 @@ function updateLoanEndForm(){
 }
 function editLoan(id){
   const ex=S.loans.find(l=>l.id===id);
-  const v=ex?{...ex,months:loanPeriods(ex),endDate:isLoanDate(ex.endDate)&&ex.endDate.slice(0,7)===loanInfo(ex,ex.start).end?ex.endDate:''}:{name:'',amount:'',months:60,start:cur,endDate:'',acc:'',note:''};
+  const v=ex?{...ex,months:loanPeriods(ex),payDay:loanPayDay(ex)??'',endDate:isLoanDate(ex.endDate)&&ex.endDate.slice(0,7)===loanInfo(ex,ex.start).end?ex.endDate:''}:{name:'',amount:'',months:60,start:cur,payDay:'',endDate:'',acc:'',note:''};
   openForm(ex?'ローンを編集':'ローンを追加',loanFields,v,v=>{
     const n=v.endDate?loanEndMonths(v.start,v.endDate):Number(v.months);
     if(!String(v.name||'').trim()||!Number.isFinite(v.amount)||!(v.amount>0)||!Number.isSafeInteger(n)||n<=0||n>12000||!isLoanMonth(v.start)||!isLoanMonth(mf(mi(v.start)+n-1))){toast('用途・金額・開始月・終了日または返済期間を正しく入力してください');return false}
     if(v.endDate&&!isLoanDate(v.endDate)){toast('正しい終了予定日を入力してください');return false}
+    if(v.payDay!==''&&loanPayDay(v)===null){toast('毎月の返済日は1〜31日、または空欄で入力してください');return false}
     if(S.tx.some(t=>t.type==='exp'&&t.loanPayment===true&&linkedLoanName(t).trim()===v.name.trim())){toast('同名の明細連動ローンがあります。二重計上を避けてください');return false}
     if(!ex&&S.tx.some(t=>t.type==='exp'&&t.loanPayment===true)&&!confirm('このローンは既存の返済明細と重複していませんか？ 自動計上すると新たに支出へ加算されます。登録しますか？'))return false;
-    const o={id:ex?ex.id:uid(),name:v.name,amount:+v.amount,years:n/12,start:v.start,endDate:v.endDate||'',acc:v.acc||'',note:v.note};
+    const o={id:ex?ex.id:uid(),name:v.name,amount:+v.amount,years:n/12,start:v.start,payDay:loanPayDay(v),endDate:v.endDate||'',acc:v.acc||'',note:v.note};
     if(ex)Object.assign(ex,o);else S.loans.push(o);
   },ex?()=>{S.loans=S.loans.filter(l=>l.id!==id)}:null);
 }

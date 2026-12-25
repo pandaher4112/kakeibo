@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="家計簿">
 <title>家計簿</title>
-<!-- V8.5 -->
+<!-- V8.5.1 -->
 <style>
 :root{--bg:#f3f5f9;--card:#fff;--tx:#1c2430;--sub:#6b7686;--ac:#2f6fed;--line:#e3e7ee;--neg:#d6453d;--pos:#1f9d62;--hero:#2f6fed;color-scheme:light;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -303,9 +303,9 @@ function loans(){
   ${graphBox('loan',graphRing(q.paid,q.n)+graphSvg(Array.from({length:Math.min(12,Math.max(1,q.n-q.paid+1))},(_,i)=>{let off=Math.round(i*Math.max(0,q.n-q.paid)/Math.max(1,Math.min(12,q.n-q.paid+1)-1));return {label:mf(mi(cur)+off).slice(2),v:loanInfo(l,mf(mi(cur)+off)).rest}}),[['v','残債','#528fcf']]))}<div class="bar"><i style="width:${q.paid/q.n*100}%"></i></div>
   <div class="row" style="border:0;padding:6px 0 0"><span class="note">${q.paid}／${q.n}回</span><span>残り ${yen(q.rest)}</span></div></div>`}).join('')+`<button class="btn" id="addloan">＋ ローンを追加</button>`;
 }
-function cardSet(){return`<div class="card"><h4>カード</h4>`+(S.cards.length?S.cards.map(cd=>`<div class="row" data-c="${cd.id}"><span>${esc(cd.name)}<small>${DL[cd.delay]}払い${cd.acc?'・引落 '+esc(cd.acc):''}</small></span><span class="note">編集</span></div>`).join(''):'<p class="note">カードはまだありません</p>')+`<button class="btn" id="addcard" style="margin-top:8px">＋ カードを追加</button><p class="note">カードで支払った支出は使用月の支出として集計します。引落口座を設定すると、支払い月にその口座の残高から引かれます。</p></div>`}
+function cardSet(){return`<div class="card"><h4>カード・連携支払方法</h4>`+(S.cards.length?S.cards.map(cd=>`<div class="row" data-c="${cd.id}"><span>${esc(cd.name)}<small>${DL[cd.delay]}払い${cd.acc?'・引落 '+esc(cd.acc):''}</small></span><span class="note">編集</span></div>`).join(''):'<p class="note">カードはまだありません</p>')+`<button class="btn" id="addcard" style="margin-top:8px">＋ カードを追加</button><p class="note">カードで支払った支出は使用月の支出として集計します。引落口座を設定すると、支払い月にその口座の残高から引かれます。</p></div>`}
 function settings(){
-  return graphSettings()+`<div class="card"><h4>表示設定</h4><label class="theme-picker">アプリ全体の配色 <select id="app_theme">${detailThemes.map(([v,l])=>`<option value="${v}" ${detailTheme===v?'selected':''}>${l}</option>`).join('')}</select></label><div class="spacing-control"><div class="spacing-title"><label for="entry_space">明細・ローン入力画面の行間</label><output id="entry_space_value" for="entry_space">${entrySpace}</output></div><input id="entry_space" type="range" min="1" max="20" step="1" value="${entrySpace}"><div class="spacing-ends"><span>1　狭い</span><span>広い　20</span></div></div><p class="note">配色は全画面に、行間は明細とローンの追加・編集画面に共通で反映し、この端末に自動保存します。</p></div><div class="card"><h4>口座名と開始残高（${ml(S.start)}の前）</h4><div class="ar note"><span style="flex:1">口座名</span><span style="flex:1">開始残高（円）</span></div>`+S.accs.map((a,i)=>`<div class="ar"><input data-an="${i}" value="${esc(a)}"><input type="text" inputmode="numeric" data-money data-init="${i}" value="${moneyText(+S.init[a]||0)}"></div>`).join('')+`<p class="note">名前を変えると、過去の明細も新しい名前に切り替わります。「${esc(S.ext)}」は残金の合計に含まれない口座です。</p></div>
+  return graphSettings()+`<div class="card"><h4>表示設定</h4><label class="theme-picker">アプリ全体の配色 <select id="app_theme">${detailThemes.map(([v,l])=>`<option value="${v}" ${detailTheme===v?'selected':''}>${l}</option>`).join('')}</select></label><div class="spacing-control"><div class="spacing-title"><label for="entry_space">明細・ローン入力画面の行間</label><output id="entry_space_value" for="entry_space">${entrySpace}</output></div><input id="entry_space" type="range" min="1" max="20" step="1" value="${entrySpace}"><div class="spacing-ends"><span>1　狭い</span><span>広い　20</span></div></div><p class="note">配色は全画面に、行間は明細とローンの追加・編集画面に共通で反映し、この端末に自動保存します。</p></div><div class="card"><h4>口座名と開始残高（${ml(S.start)}の前）</h4><div class="ar note"><span style="flex:1">口座名</span><span style="flex:1">開始残高（円）</span></div>`+S.accs.map((a,i)=>`<div class="ar"><input data-an="${i}" value="${esc(a)}"><input type="text" inputmode="numeric" data-money data-init="${i}" value="${moneyText(+S.init[a]||0)}"></div>`).join('')+`<button class="btn" id="addaccount" style="margin-top:8px">＋ 口座を追加</button><p class="note">名前を変えると、過去の明細も新しい名前に切り替わります。「${esc(S.ext)}」は残金の合計に含まれない口座です。</p></div>
   ${cardSet()}<div class="card"><h4>項目（≡をドラッグして並べ替え）・開始月</h4>
   <div id="items">${itemsBox()}</div>
   
@@ -314,7 +314,7 @@ function settings(){
   <button class="btn" id="s_save">設定を保存</button><button class="btn" id="shift">明細を開始月に合わせてずらす</button><p class="note">いちばん古い明細の月が開始月になるよう、すべての明細の月をまとめて移動します（ローンの開始月は変わりません）。先に開始月を保存してから押してください。</p></div>
   <div class="card"><h4>カード明細の取り込み</h4><button class="btn" id="open_pdf">カード明細PDFを取り込む</button><button class="btn" id="open_img">カード明細画像を取り込む</button><button class="btn" id="open_csv">PayPayのCSVを取り込む</button></div>
   <div class="card"><h4>バックアップ</h4><p class="note">データはこの端末のSafariに保存されます。機種変更や履歴削除に備え、定期的に「ファイルに保存」で「ファイル」アプリ等に保管してください。</p>
-  <button class="btn" id="bk_save">ファイルに保存</button><label class="btn" style="text-align:center">ファイルから読み込む<input type="file" id="bk_file" accept=".json,application/json" hidden></label><p class="note">下の欄は、コピー・貼り付けでの保存と復元に使います。</p><textarea id="bk"></textarea><div class="btns"><button id="bk_copy">コピー</button><button id="bk_load" class="pri">貼り付けて復元</button></div>
+  <button class="btn" id="bk_save">ファイルに保存</button><label class="btn" style="text-align:center">ファイルから読み込む<input type="file" id="bk_file" accept=".json,application/json" hidden></label><p class="note">ファイルを選んだ後に件数を確認し、復元またはマスターのみ追加を選択してください。</p><textarea id="bk"></textarea><div id="bk_preview" class="note" role="status" style="padding:10px 0;overflow-wrap:anywhere"></div><div class="btns"><button id="bk_copy">コピー</button><button id="bk_load" class="pri">貼り付けて復元</button></div><button class="btn" id="bk_master" style="margin-top:8px">銀行・カード・費目のみ追加</button><p class="note">マスターのみ追加は既存の明細・残高・同名カードの設定を保持します。新規口座の開始残高は0円です。全データの移行には「貼り付けて復元」を使用してください。</p>
   <button class="btn danger" id="clr" style="margin-top:10px">すべての明細・ローンを削除</button><button class="btn danger" id="reset">初期データに戻す</button></div>`;
 }
 let importMonth='';
@@ -369,7 +369,7 @@ function render(){
   $('#app').innerHTML=`<header class="app-heading"><div class="app-mark">${uiIcon('loans')}</div><div><strong>家計簿</strong><small>PERSONAL FINANCE</small></div><span class="section-name">${({home:'ホーム',list:'明細',imports:'取り込み',loans:'ローン',life:'ライフプラン',settings:'設定'})[view]}</span></header>`+v;applyTheme();if(view==='settings')$('#app_theme').onchange=e=>{detailTheme=e.target.value;applyTheme();try{localStorage.setItem(KEY+'-app-theme',detailTheme)}catch(e){toast('配色を保存できませんでした')}};
   $('#fab').style.display=(view==='home'||view==='list')?'block':'none';
   $('#tabs').innerHTML=[['home','🏠','ホーム'],['list','📒','明細'],['imports','📥','取込'],['loans','🏦','ローン'],['life','📈','ライフ'],['settings','⚙️','設定']].map(([k,i,l])=>`<button data-t="${k}" class="${view===k?'on':''}"><span>${uiIcon(k)}</span>${l}</button>`).join('');
-  if(view==='settings'){ $('#bk').value=JSON.stringify(S);$('#entry_space').oninput=e=>{entrySpace=e.target.valueAsNumber;$('#entry_space_value').value=String(entrySpace);try{localStorage.setItem(KEY+'-entry-space',String(entrySpace))}catch(e){}};}if(view==='imports')$('#import_month').onchange=e=>{importMonth=e.target.value};syncImportWorkspace();
+  if(view==='settings'){ $('#bk').value=JSON.stringify(S);$('#bk_preview').textContent='現在のデータ：'+backupSummary(S);$('#bk').oninput=()=>previewBackup();$('#entry_space').oninput=e=>{entrySpace=e.target.valueAsNumber;$('#entry_space_value').value=String(entrySpace);try{localStorage.setItem(KEY+'-entry-space',String(entrySpace))}catch(e){}};}if(view==='imports')$('#import_month').onchange=e=>{importMonth=e.target.value};syncImportWorkspace();
 }
 
 /* ---------- generic form ---------- */
@@ -430,7 +430,7 @@ function entryFields(v){
   const lst=v.type==='inc'?S.inc:v.type==='exp'?S.exp:S.xi;
   if(!lst.includes(v.item))v.item=lst[0];
   f.push({k:'d',t:'date',l:'日付'},{k:'amt',t:'number',l:'金額'},{k:'item',t:'sel',l:'費目',o:lst},{k:'newItem',t:'text',l:'新規費目'},
-    {k:'acc',t:'sel',l:v.type==='xfer'?'元の口座':v.type==='exp'?'支払方法':'入金口座',o:v.type==='exp'?[...S.accs,...S.cards.map(c=>['c:'+c.id,c.name+'（カード）'])]:S.accs});
+    {k:'acc',t:'sel',l:v.type==='xfer'?'元の口座':v.type==='exp'?'支払方法':'入金口座',o:v.type==='exp'?[...S.accs,...S.cards.map(c=>['c:'+c.id,c.name+(c.linkedMethod?'（連携支払）':'（カード）')])]:S.accs});
   if(v.type==='xfer')f.push({k:'to',t:'sel',l:'先の口座',o:S.accs},{k:'asExp',t:'chk',l:'支出として集計する'});
   f.push({k:'note',t:'text',l:'備考'});
   return f;
@@ -483,7 +483,72 @@ const endDrag=()=>{if(!drag)return;const k=drag.k;const names=[...drag.li.parent
 document.addEventListener('pointerup',endDrag);document.addEventListener('pointercancel',endDrag);
 ['gesturestart','gesturechange','gestureend'].forEach(ev=>document.addEventListener(ev,e=>e.preventDefault()));
 document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
-document.addEventListener('change',e=>{if(e.target.id!=='bk_file')return;const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{$('#bk').value=r.result;toast('読み込みました。「貼り付けて復元」を押すと置き換わります')};r.readAsText(f)});
+document.addEventListener('change',e=>{if(e.target.id!=='bk_file')return;const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{if(view!=='settings'||!$('#bk'))return;$('#bk').value=r.result;previewBackup();};r.onerror=()=>toast('ファイルを読み込めませんでした');r.readAsText(f);e.target.value='';});
+function backupSummary(d){return `口座 ${(d.accs||[]).filter(a=>a!==d.ext).length}件 ／ カード・連携支払方法 ${(d.cards||[]).length}件 ／ 収入費目 ${(d.inc||[]).length}件 ／ 支出費目 ${(d.exp||[]).length}件 ／ 明細・振替 ${(d.tx||[]).length}件`}
+function prepareBackup(raw){
+  let d;try{d=JSON.parse(String(raw).replace(/^\uFEFF/,''))}catch(e){throw Error('JSONの形式が正しくありません')}
+  if(!d||typeof d!=='object'||Array.isArray(d))throw Error('家計簿のバックアップを選択してください');
+  if(d.months&&!d.tx)throw Error('旧家計簿形式です。V8.5用に変換したJSONを選択してください');
+  if(!Array.isArray(d.tx)||!Array.isArray(d.accs)||!/^\d{4}-(0[1-9]|1[0-2])$/.test(d.start||'')||!d.init||typeof d.init!=='object'||Array.isArray(d.init))throw Error('V8.5形式のバックアップではありません');
+  for(const k of ['cards','inc','exp','xi','loans']){if(d[k]==null)d[k]=[];if(!Array.isArray(d[k]))throw Error('バックアップの項目が正しくありません：'+k)}
+  for(const k of ['accs','inc','exp','xi']){if(d[k].some(x=>typeof x!=='string'||!x.trim()))throw Error('マスターの名称が不正です：'+k);d[k]=[...new Set(d[k])]}
+  if(d.cards.some(c=>!c||typeof c.id!=='string'||!c.id||typeof c.name!=='string'||!c.name.trim()||![0,1,2].includes(+c.delay)||typeof (c.acc??'')!=='string')||new Set(d.cards.map(c=>c.id)).size!==d.cards.length)throw Error('カード情報が不正または重複しています');
+  d.cards.forEach(c=>{c.delay=+c.delay;c.acc=c.acc||''});
+  const cardIds=new Set(d.cards.map(c=>'c:'+c.id)),add=(k,v)=>{if(typeof v!=='string'||!v.trim())throw Error('明細の登録先または費目が空欄です');if(!d[k].includes(v))d[k].push(v)};
+  for(const c of d.cards)if(c.acc)add('accs',c.acc);
+  for(const l of d.loans){if(!l||typeof l!=='object')throw Error('ローン情報が不正です');if(l.acc)add('accs',l.acc)}
+  for(const t of d.tx){
+    if(!t||!['inc','exp','xfer'].includes(t.type)||typeof t.acc!=='string'||!t.acc||!Number.isFinite(t.amt)||!/^\d{4}-(0[1-9]|1[0-2])$/.test(t.m||''))throw Error('明細データに不正な項目があります');
+    if(t.type==='exp'&&t.acc.startsWith('c:')){if(!cardIds.has(t.acc))throw Error('登録先カード情報が見つからない明細があります。元のバックアップを確認してください')}
+    else add('accs',t.acc);
+    add(t.type==='xfer'?'xi':t.type,t.item|| (t.type==='xfer'?'口座振替':'未分類'));if(!t.item)t.item=t.type==='xfer'?'口座振替':'未分類';
+    if(t.type==='xfer')add('accs',t.to);
+    if(!t.d)t.d=t.m+'-01';
+  }
+  if(typeof d.ext!=='string')d.ext='';
+  for(const a of d.accs){const v=d.init[a];if(v==null)d.init[a]=0;else if(!Number.isFinite(+v))throw Error('開始残高に不正な値があります');else d.init[a]=+v}
+  return d
+}
+function previewBackup(){
+  const p=$('#bk_preview');if(!p)return;
+  try{const d=prepareBackup($('#bk').value);p.textContent='読み込み内容（未反映）：'+backupSummary(d)+'。下のボタンで反映してください。'}
+  catch(e){p.textContent=e.message}
+}
+function applyBackup(onlyMasters=false){
+  let d;try{d=prepareBackup($('#bk').value)}catch(e){toast(e.message);return}
+  let next=d,added='';
+  if(onlyMasters){
+    next={...S,accs:[...S.accs],init:{...S.init},cards:[...S.cards],inc:[...S.inc],exp:[...S.exp],xi:[...S.xi],tx:[...S.tx]};
+    for(const a of d.accs)if(a!==d.ext&&!next.accs.includes(a)){next.accs.push(a);next.init[a]=0}
+    const knownIds=new Set(next.cards.map(c=>c.id));let aliases=new Map();
+    for(const c of d.cards){
+      // Same name keeps the existing linked account and payment delay.
+      const same=next.cards.find(x=>x.name===c.name);
+      if(same){if(!knownIds.has(c.id))aliases.set('c:'+c.id,'c:'+same.id);continue}
+      let id=c.id;while(knownIds.has(id))id=uid();knownIds.add(id);
+      next.cards.push({...c,id});
+    }
+    // Repair only missing card references where an unambiguous same-name match exists.
+    next.tx=next.tx.map(t=>t.type==='exp'&&aliases.has(t.acc)?{...t,acc:aliases.get(t.acc)}:t);
+    for(const k of ['inc','exp','xi'])next[k]=[...new Set([...next[k],...d[k]])];
+    added=`追加：口座${next.accs.length-S.accs.length}件、カード・連携支払方法${next.cards.length-S.cards.length}件、収入費目${next.inc.length-S.inc.length}件、支出費目${next.exp.length-S.exp.length}件`;
+  }
+  const msg=onlyMasters?added+'。明細と既存の開始残高は保持し、新規口座の開始残高は0円とします。追加しますか？':'現在の家計簿データを全て置き換えます。\n'+backupSummary(next)+'\n復元しますか？';
+  if(!confirm(msg))return;
+  try{localStorage.setItem(KEY,JSON.stringify(next))}catch(e){toast('保存できませんでした。現在のデータは変更していません');return}
+  S=next;
+  if(!onlyMasters){pieFilter=null;graphReturn=null;flt=null;selectedDay='';if(cur<S.start)cur=S.start;}
+  render();
+  $('#bk_preview').textContent=(onlyMasters?added+'。追加済み：':'復元済み：')+backupSummary(S);
+  toast(onlyMasters?'マスターを追加しました':'明細とマスターを復元しました')
+}
+function addAccount(){
+  openForm('口座を追加',()=>[{k:'name',t:'text',l:'口座名'},{k:'amount',t:'number',l:'開始残高'}],{name:'',amount:0},v=>{
+    const name=String(v.name||'').trim();if(!name||S.accs.includes(name)||name.startsWith('c:')){toast('口座名は空欄・重複なしで入力してください');return false}
+    if(v.amount!==''&&!Number.isFinite(v.amount)){toast('開始残高を正しく入力してください');return false}
+    S.accs.push(name);S.init[name]=v.amount===''?0:v.amount;
+  })
+}
 async function saveFile(){
   const txt=JSON.stringify(S),name='kakeibo-'+new Date().toISOString().slice(0,10)+'.json';
   try{const f=new File([txt],name,{type:'application/json'});
@@ -1102,6 +1167,7 @@ document.addEventListener('click',e=>{
   else if(el=g('[data-ai]')){const k=el.dataset.ai,inp=document.querySelector('[data-ni="'+k+'"]'),n=inp.value.trim();if(n&&!S[k].includes(n)){S[k].push(n);save();refreshItems()}else if(n)toast('すでにあります')}
   else if(el=g('[data-c]'))editCard(el.dataset.c);
   else if(g('#addcard'))editCard();
+  else if(g('#addaccount'))addAccount();
   else if(g('#addloan'))editLoan();
   else if(g('#cp')){const pv=mf(mi(cur)-1);S.tx.filter(x=>x.m===pv).forEach(x=>S.tx.push(monthClone(x,cur)));save();render()}
   else if(g('#s_save')){
@@ -1123,10 +1189,8 @@ document.addEventListener('click',e=>{
   else if(g('#cpNext')){const src=S.tx.filter(x=>x.m===cur);if(!src.length){toast('コピーする明細がありません');return}const nx=mf(mi(cur)+1);arm(g('#cpNext'),'もう一度押すと'+src.length+'件を'+ml(nx)+'へ',()=>{copyMonth(cur,nx);toast(ml(nx)+'へコピーしました')})}
   else if(g('#cpPrev')){const pv=mf(mi(cur)-1),src=S.tx.filter(x=>x.m===pv);if(!src.length){toast('前月に明細がありません');return}arm(g('#cpPrev'),'もう一度押すと'+src.length+'件を当月へ',()=>{copyMonth(pv,cur);toast('当月へコピーしました')})}
   else if(g('#bk_copy')){const t=$('#bk');t.select();try{navigator.clipboard.writeText(t.value)}catch(x){document.execCommand('copy')}toast('コピーしました')}
-  else if(g('#bk_load')){
-    let d;try{d=JSON.parse($('#bk').value);if(!d.tx||!d.accs)throw 0}catch(x){toast('データの形式が正しくありません');d=null}
-    if(d)arm(g('#bk_load'),'もう一度押して置換',()=>{S=d;S.cards=S.cards||[];save();render();toast('復元しました')})
-  }
+  else if(g('#bk_load'))applyBackup(false);
+  else if(g('#bk_master'))applyBackup(true);
   else if(g('#clr')){arm(g('#clr'),'もう一度押すと全データを削除',()=>{S.tx=[];S.loans=[];delete S.life;save();render();toast('削除しました')})}
   else if(g('#reset')){arm(g('#reset'),'もう一度押すと初期化します',()=>{S=seed();save();render();toast('初期化しました')})}
 });

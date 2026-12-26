@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="家計簿">
 <title>家計簿</title>
-<!-- V8.6.7: 開始残高の基準月・月次集計高速化 -->
+<!-- V8.6.8: 明細検索のアイコン・絞り込み表示改善（V8.6.7の高速化を継承） -->
 <style>
 :root{--bg:#f3f5f9;--card:#fff;--tx:#1c2430;--sub:#6b7686;--ac:#2f6fed;--line:#e3e7ee;--neg:#d6453d;--pos:#1f9d62;--hero:#2f6fed;color-scheme:light;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -204,6 +204,22 @@ html.entry-open body{position:fixed;top:var(--entry-scroll-top,0px);left:0;right
 .search-grid label{min-width:0;font-size:12px;color:var(--sub)}
 .search-grid input,.search-grid select{width:100%;min-width:0;padding:9px 5px;margin:4px 0 0;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit;font-size:14px}
 .search-wide{grid-column:1/-1}
+.list-mode button{display:flex;align-items:center;justify-content:center;gap:5px;min-height:44px;min-width:0;white-space:nowrap;font-size:13px}
+.list-mode svg,.search-icon{width:18px;height:18px;flex:none;vertical-align:middle}
+.search-heading{display:flex;align-items:center;gap:7px}
+.search-keyword-row{display:flex;align-items:end;gap:8px;margin-bottom:10px}
+.search-keyword-row label{flex:1;min-width:0;color:var(--sub);font-size:12px}
+.search-input-wrap{position:relative;margin-top:4px;display:block}
+.search-input-wrap>.search-icon{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--sub);pointer-events:none}
+.search-input-wrap input{width:100%;height:44px;padding:10px 10px 10px 38px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--tx);font:inherit;font-size:16px}
+.search-filter-btn{height:44px;flex:none;display:flex;align-items:center;justify-content:center;gap:5px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:0 10px;color:var(--tx);font-size:13px}
+.search-filter-btn[aria-expanded="true"],.search-filter-btn.has-filters{border-color:var(--ac);color:var(--ac)}
+#sr_filters[hidden]{display:none}
+#sr_filters{margin:0 0 12px}
+#sr_filters input,#sr_filters select{font-size:16px;min-height:44px}
+#sr_apply{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px}
+@media(max-width:360px){.list-mode button{gap:3px;font-size:12px}.list-mode svg{width:16px;height:16px}.search-filter-btn{padding:0 7px}}
+
 .account-summary{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:12px 0}
 .account-summary>div{background:var(--bg);border-radius:10px;padding:8px;min-width:0}.account-summary small{display:block;color:var(--sub);font-size:12px}.account-summary b{overflow-wrap:anywhere}
 .account-row .detail-primary{min-width:0;overflow-wrap:anywhere}
@@ -421,7 +437,7 @@ let detailTheme='auto';try{detailTheme=localStorage.getItem(KEY+'-app-theme')||l
 if(!detailThemes.some(([v])=>v===detailTheme))detailTheme='auto';
 function applyTheme(){document.documentElement.dataset.theme=detailTheme;}
 applyTheme();
-let listMode='days',selectedDay='',collapsed=new Set(),accountFilter=null,searchState={q:'',from:'',to:'',kind:'',fee:'',pay:''},searchLimit=100;
+let listMode='days',selectedDay='',collapsed=new Set(),accountFilter=null,searchState={q:'',from:'',to:'',kind:'',fee:'',pay:''},searchLimit=100,searchFiltersOpen=false;
 function graphBackBar(){return graphReturn?`<button class="graph-return" id="graph_back"><span>‹ ホームへ戻る（${graphReturn.kind==='pie'?'支出の内訳':graphReturn.kind==='account'?'口座残高':'年間収支グラフ'}）</span></button>`:''}
 function rememberGraph(kind){
   const id=kind==='pie'?'home-expense-chart':kind==='account'?'home-account-balances':'home-annual-chart',el=document.getElementById(id);
@@ -495,11 +511,20 @@ function searchRows(){
     return words.every(w=>hay.includes(w))
   }).sort((a,b)=>(b.d||b.m).localeCompare(a.d||a.m))
 }
+const searchIcons={
+  search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 4.5 4.5"/>',
+  days:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+  calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-12 4h1m4 0h1m-6 4h1"/>',
+  filter:'<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.5" fill="var(--bg)"/><circle cx="15" cy="17" r="2.5" fill="var(--bg)"/>'
+};
+const searchIcon=k=>`<svg class="search-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${searchIcons[k]}</svg>`;
+function listModeNav(){return '<div class="seg list-mode">'+[['days','日付別明細'],['calendar','カレンダー'],['search','検索']].map(([v,name])=>`<button type="button" data-mode="${v}" class="${listMode===v?'on':''}" aria-pressed="${listMode===v}">${searchIcon(v)}<span>${name}</span></button>`).join('')+'</div>'}
 function searchPage(){
   const q=searchState,rows=searchRows(),inc=rows.filter(t=>t.type==='inc').reduce((n,t)=>n+t.amt,0),exp=rows.filter(t=>t.type==='exp'||t.type==='xfer'&&t.asExp).reduce((n,t)=>n+t.amt,0);
   const options=(list,v)=>list.map(x=>{const [key,label]=Array.isArray(x)?x:[x,x];return `<option value="${esc(key)}" ${key===v?'selected':''}>${esc(label)}</option>`}).join('');
   const fees=[...new Set([...S.inc,...S.exp,...S.xi,...S.loans.map(l=>'ローン・'+l.name),'ローン資金振替'])];
-  return graphBackBar()+`<div class="seg"><button data-mode="days">日付別明細</button><button data-mode="calendar">カレンダー</button><button data-mode="search" class="on">検索</button></div><div class="card"><h4>明細検索</h4><div class="search-grid"><label class="search-wide">キーワード<input id="sr_q" value="${esc(q.q)}" placeholder="店名・備考・金額など"></label><label>開始日<input id="sr_from" type="date" value="${esc(q.from)}"></label><label>終了日<input id="sr_to" type="date" value="${esc(q.to)}"></label><label>区分<select id="sr_kind">${options([['','すべて'],['inc','収入'],['exp','支出'],['xfer','振替']],q.kind)}</select></label><label>費目<select id="sr_fee">${options([['','すべて'],...fees],q.fee)}</select></label><label class="search-wide">口座・支払方法<select id="sr_pay">${options([['','すべて'],...S.accs,...S.cards.map(c=>['c:'+c.id,c.name+(c.linkedMethod?'（連携支払）':'（カード）')])],q.pay)}</select></label></div><div class="btns"><button id="sr_reset">解除</button><button id="sr_apply" class="pri">検索</button></div></div><div class="card"><h4>検索結果　${rows.length}件</h4><p class="note">収入 ${yen(inc)} ・ 支出 ${yen(exp)}（振替は支出対象のみ）</p>${rows.slice(0,searchLimit).map(t=>t.autoLoan?autoLoanRow(t,true):`<div class="row" data-e="${esc(t.id)}"><span><small>${esc(t.d||t.m)} ・ ${esc(t.item)}</small>${esc(t.note||t.item)}<small>${esc(t.type==='xfer'?t.acc+' → '+t.to:accName(t.acc))}</small></span><b class="${t.type==='inc'?'pos':t.type==='exp'||t.asExp?'neg':''}">${yen(t.amt)} ›</b></div>`).join('')||'<p class="note">該当する明細はありません。</p>'}${rows.length>searchLimit?'<button class="btn" id="sr_more">さらに表示（100件）</button>':''}</div>`
+  const count=['from','to','kind','fee','pay'].filter(k=>q[k]).length;
+  return graphBackBar()+listModeNav()+`<div class="card"><h4 class="search-heading">${searchIcon('search')}明細検索</h4><div class="search-keyword-row"><label>キーワード<span class="search-input-wrap">${searchIcon('search')}<input id="sr_q" type="search" enterkeyhint="search" value="${esc(q.q)}" placeholder="店名・備考・金額など"></span></label><button type="button" id="sr_filter" class="search-filter-btn ${count?'has-filters':''}" aria-controls="sr_filters" aria-expanded="${searchFiltersOpen}">${searchIcon('filter')}絞り込み${count?' ('+count+')':''}</button></div><div class="search-grid" id="sr_filters" ${searchFiltersOpen?'':'hidden'}><label>開始日<input id="sr_from" type="date" value="${esc(q.from)}"></label><label>終了日<input id="sr_to" type="date" value="${esc(q.to)}"></label><label>区分<select id="sr_kind">${options([['','すべて'],['inc','収入'],['exp','支出'],['xfer','振替']],q.kind)}</select></label><label>費目<select id="sr_fee">${options([['','すべて'],...fees],q.fee)}</select></label><label class="search-wide">口座・支払方法<select id="sr_pay">${options([['','すべて'],...S.accs,...S.cards.map(c=>['c:'+c.id,c.name+(c.linkedMethod?'（連携支払）':'（カード）')])],q.pay)}</select></label></div><div class="btns"><button id="sr_reset">解除</button><button id="sr_apply" class="pri">${searchIcon('search')}検索</button></div></div><div class="card"><h4>検索結果　${rows.length}件</h4><p class="note">収入 ${yen(inc)} ・ 支出 ${yen(exp)}（振替は支出対象のみ）</p>${rows.slice(0,searchLimit).map(t=>t.autoLoan?autoLoanRow(t,true):`<div class="row" data-e="${esc(t.id)}"><span><small>${esc(t.d||t.m)} ・ ${esc(t.item)}</small>${esc(t.note||t.item)}<small>${esc(t.type==='xfer'?t.acc+' → '+t.to:accName(t.acc))}</small></span><b class="${t.type==='inc'?'pos':t.type==='exp'||t.asExp?'neg':''}">${yen(t.amt)} ›</b></div>`).join('')||'<p class="note">該当する明細はありません。</p>'}${rows.length>searchLimit?'<button class="btn" id="sr_more">さらに表示（100件）</button>':''}</div>`
 }
 function applySearch(){
   const next={};for(const k of ['q','from','to','kind','fee','pay'])next[k]=$('#sr_'+k).value;
@@ -518,7 +543,7 @@ function list(){
   const q=calc(cur), groups=new Map();
   for(const x of t){const d=x.d||x.m+'-01';if(!groups.has(d))groups.set(d,[]);groups.get(d).push(x)}
   const sums=rows=>[rows.filter(x=>x.type==='inc').reduce((n,x)=>n+Number(x.amt),0),rows.filter(x=>x.type==='exp'||x.type==='xfer'&&x.asExp).reduce((n,x)=>n+Number(x.amt),0)];
-  let h=graphBackBar()+monthNav()+`<div class="seg"><button data-mode="days" class="${listMode==='days'?'on':''}">日付別明細</button><button data-mode="calendar" class="${listMode==='calendar'?'on':''}">カレンダー</button><button data-mode="search">検索</button></div><div class="card daytot"><div>収入<b class="income">${yen(q.inc)}</b></div><div>支出<b class="neg">${yen(q.exp)}</b></div><div>収支合計<b>${yen(q.inc-q.exp)}</b></div></div>`;
+  let h=graphBackBar()+monthNav()+listModeNav()+`<div class="card daytot"><div>収入<b class="income">${yen(q.inc)}</b></div><div>支出<b class="neg">${yen(q.exp)}</b></div><div>収支合計<b>${yen(q.inc-q.exp)}</b></div></div>`;
   if(flt)h+=`<div class="card">絞り込み：${flt==='inc'?'収入':'支出'} <button id="fclr">解除</button></div>`;
   if(listMode==='calendar'){
     const y=+cur.slice(0,4),m=+cur.slice(5),first=new Date(y,m-1,1).getDay(),n=new Date(y,m,0).getDate();
@@ -1587,6 +1612,7 @@ document.addEventListener('click',e=>{
   else if(el=g('[data-fixed-record]'))editLife('fixed',el.dataset.fixedRecord);
   else if(el=g('[data-life-record]'))editLife(...el.dataset.lifeRecord.split(':'));
   else if(el=g('[data-mode]')){listMode=el.dataset.mode;selectedDay='';if(listMode==='search'){flt=null;pieFilter=null;accountFilter=null}render()}
+  else if(g('#sr_filter')){searchFiltersOpen=!searchFiltersOpen;$('#sr_filters').hidden=!searchFiltersOpen;$('#sr_filter').setAttribute('aria-expanded',String(searchFiltersOpen))}
   else if(g('#sr_apply'))applySearch();
   else if(g('#sr_reset')){searchState={q:'',from:'',to:'',kind:'',fee:'',pay:''};searchLimit=100;render()}
   else if(g('#sr_more')){searchLimit+=100;render()}

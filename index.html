@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="家計簿">
 <title>家計簿</title>
-<!-- V8.6.5: 自動計上ローンを日付別明細・カレンダーへ統合 -->
+<!-- V8.6.6: ローン資金振替・口座明細・検索・収支グラフ連動 -->
 <style>
 :root{--bg:#f3f5f9;--card:#fff;--tx:#1c2430;--sub:#6b7686;--ac:#2f6fed;--line:#e3e7ee;--neg:#d6453d;--pos:#1f9d62;--hero:#2f6fed;color-scheme:light;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -197,6 +197,17 @@ html.entry-open body{position:fixed;top:var(--entry-scroll-top,0px);left:0;right
 .auto-loan-tag{display:inline-block;font-size:10px;font-weight:700;border:1px solid var(--line);border-radius:5px;padding:2px 5px;color:var(--ac);white-space:nowrap;vertical-align:middle;margin-left:5px}
 .auto-loan-row{cursor:pointer}
 .auto-loan-row .auto-loan-sub{color:var(--sub);font-size:12px}
+.account-tile{cursor:pointer;border:0;text-align:left;background:transparent;color:var(--tx);font:inherit;min-width:0;width:100%;display:flex;flex-direction:column;align-items:flex-start;padding:8px 5px}
+.account-tile small,.account-tile b{overflow-wrap:anywhere}.account-tile small:after{content:" ›";color:var(--ac)}.account-tile:focus-visible{outline:2px solid var(--ac);border-radius:8px}
+.vizsvg [data-graph-month]{cursor:pointer}.vizsvg [data-graph-month]:focus-visible{outline:2px solid var(--ac)}
+.search-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:start}
+.search-grid label{min-width:0;font-size:12px;color:var(--sub)}
+.search-grid input,.search-grid select{width:100%;min-width:0;padding:9px 5px;margin:4px 0 0;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit;font-size:14px}
+.search-wide{grid-column:1/-1}
+.account-summary{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:12px 0}
+.account-summary>div{background:var(--bg);border-radius:10px;padding:8px;min-width:0}.account-summary small{display:block;color:var(--sub);font-size:12px}.account-summary b{overflow-wrap:anywhere}
+.account-row .detail-primary{min-width:0;overflow-wrap:anywhere}
+.loan-funding-note{font-size:12px;color:var(--sub);margin:4px 0 8px}
 </style>
 </head>
 <body>
@@ -250,6 +261,7 @@ function calc(m){
     const k=Math.max(0,Math.min(n,e-s+1));
     if(l.acc&&bal[l.acc]!=null)bal[l.acc]-=mo*k;
     if(e>=s&&e<s+n){exp+=mo;const key='ローン・'+l.name;cat[key]=(cat[key]||0)+mo}});
+  applyLoanFundingBalances(m,bal);
   const usable=S.accs.filter(a=>a!==S.ext).reduce((s,a)=>s+bal[a],0)-sav;
   return{bal,inc,exp,sav,cat,usable,due};
 }
@@ -275,6 +287,30 @@ function loanPayDate(l,m){
   return {date:m+'-'+String(Math.min(day??last,last)).padStart(2,'0'),provisional:day===null}
 }
 function loanPayLabel(l){const d=loanPayDay(l);return d===null?'未設定（月末に仮表示）':d===31?'毎月末日':'毎月'+d+'日（短い月は末日）'}
+function loanFundingRule(l){
+  if(!l.fundAcc||!l.acc||l.fundAcc===l.acc||!S.accs.includes(l.fundAcc)||!S.accs.includes(l.acc)||l.fundAcc===S.ext||l.acc===S.ext||!isLoanMonth(l.start)||!isLoanMonth(l.fundStart))return null;
+  return {start:l.fundStart>l.start?l.fundStart:l.start,end:loanInfo(l,l.start).end}
+}
+function loanFundingRows(m,manual=null,withMatches=false){
+  const existing=manual??S.tx.filter(t=>t.m===m&&t.type==='xfer'&&!t.asExp),used=new Set(),rows=[];
+  for(const l of S.loans){
+    const rule=loanFundingRule(l),q=loanInfo(l,m);
+    if(!rule||!q.active||m<rule.start||m>rule.end)continue;
+    const pay=loanPayDate(l,m),day=Number(l.fundDay),d=Number.isInteger(day)&&day>=1&&day<=31?m+'-'+String(Math.min(day,Number(pay.date.slice(8)))).padStart(2,'0'):pay.date;
+    const match=existing.find(t=>!used.has(t.id)&&t.type==='xfer'&&!t.asExp&&t.acc===l.fundAcc&&t.to===l.acc&&Math.abs(Number(t.amt)-q.mo)<.5);
+    if(match)used.add(match.id);
+    if(match&&!withMatches)continue;
+    rows.push({autoLoan:true,autoFunding:true,loanId:l.id,m,d,type:'xfer',asExp:false,item:'ローン資金振替',note:l.name,acc:l.fundAcc,to:l.acc,amt:q.mo,matched:!!match,provisional:pay.provisional})
+  }
+  return rows
+}
+function applyLoanFundingBalances(m,bal){
+  const rules=S.loans.filter(l=>loanFundingRule(l));if(!rules.length)return;
+  for(const l of rules){const rule=loanFundingRule(l),n=Math.max(0,Math.min(mi(m),mi(rule.end))-mi(rule.start)+1),amount=loanInfo(l,l.start).mo*n;bal[l.fundAcc]-=amount;bal[l.acc]+=amount}
+  const byMonth=new Map();
+  for(const t of S.tx)if(t.m<=m&&t.type==='xfer'&&!t.asExp&&rules.some(l=>l.fundAcc===t.acc&&l.acc===t.to)){if(!byMonth.has(t.m))byMonth.set(t.m,[]);byMonth.get(t.m).push(t)}
+  for(const [month,rows] of byMonth)for(const x of loanFundingRows(month,rows,true))if(x.matched){bal[x.acc]+=x.amt;bal[x.to]-=x.amt}
+}
 function loanInfo(l,m){
   const n=loanPeriods(l),mo=l.amount/n,i=mi(m)-mi(l.start);
   return{n,mo,end:mf(mi(l.start)+n-1),active:i>=0&&i<n,paid:Math.max(0,Math.min(n,i+1)),
@@ -287,10 +323,10 @@ let graphPrefs={};try{graphPrefs=JSON.parse(localStorage.getItem(KEY+'-graphs')|
 const graphOn=k=>graphPrefs[k]!==false;
 let graphClosed=new Set(),assetRange=6;
 function graphBox(k,body){return graphOn(k)?`<details class="viz" data-graph="${k}" ${graphClosed.has(k)?'':'open'}><summary>${graphNames[k]} グラフ</summary>${body}</details>`:''}
-function graphSvg(rows,series,bar=false){if(!rows.length)return '<p class="note">データがありません</p>';const vals=rows.flatMap(r=>series.map(a=>Number(r[a[0]])||0)),lo=Math.min(0,...vals),hi=Math.max(1,...vals),span=hi-lo,y=v=>155-(v-lo)/span*125,x=i=>48+(i+.5)*284/rows.length,w=284/rows.length;let h='<svg class="vizsvg" viewBox="0 0 340 190" role="img" aria-label="金額推移">';for(let i=0;i<=4;i++){let v=lo+span*i/4;h+=`<line x1="48" x2="332" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="44" y="${y(v)+3}" text-anchor="end">${Math.round(v/10000*10)/10}万</text>`}series.forEach(([key,label,color],j)=>{if(!bar)h+=`<polyline points="${rows.map((r,i)=>`${x(i)},${y(r[key])}`).join(' ')}" fill="none" stroke="${color}" stroke-width="2.5"/>`;rows.forEach((r,i)=>{const v=r[key],tip=esc(r.label+' '+label+' '+yen(v));h+=bar?`<rect x="${x(i)-w*.38+j*w*.76/series.length}" y="${Math.min(y(0),y(v))}" width="${w*.7/series.length}" height="${Math.abs(y(v)-y(0))}" fill="${color}" rx="1"><title>${tip}</title></rect>`:`<circle cx="${x(i)}" cy="${y(v)}" r="3" fill="${color}"><title>${tip}</title></circle>`})});rows.forEach((r,i)=>{if(i%Math.max(1,Math.ceil(rows.length/12))===0||i===rows.length-1)h+=`<text x="${x(i)}" y="173" text-anchor="middle">${esc(r.label)}</text>`});return h+'</svg><div class="vizlegend">'+series.map(a=>`<span><i style="background:${a[2]}"></i>${a[1]}</span>`).join('')+'</div>'}
+function graphSvg(rows,series,bar=false,interactive=false){if(!rows.length)return '<p class="note">データがありません</p>';const vals=rows.flatMap(r=>series.map(a=>Number(r[a[0]])||0)),lo=Math.min(0,...vals),hi=Math.max(1,...vals),span=hi-lo,y=v=>155-(v-lo)/span*125,x=i=>48+(i+.5)*284/rows.length,w=284/rows.length;let h='<svg class="vizsvg" viewBox="0 0 340 190" role="'+(interactive?'group':'img')+'" aria-label="金額推移">';for(let i=0;i<=4;i++){let v=lo+span*i/4;h+=`<line x1="48" x2="332" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="44" y="${y(v)+3}" text-anchor="end">${Math.round(v/10000*10)/10}万</text>`}series.forEach(([key,label,color],j)=>{if(!bar)h+=`<polyline points="${rows.map((r,i)=>`${x(i)},${y(r[key])}`).join(' ')}" fill="none" stroke="${color}" stroke-width="2.5"/>`;rows.forEach((r,i)=>{const v=r[key],tip=esc(r.label+' '+label+' '+yen(v)),action=interactive&&r.m?` data-graph-month="${r.m}" data-graph-kind="${key}" role="button" tabindex="0" aria-label="${tip}"`:'';h+=bar?`<rect x="${x(i)-w*.38+j*w*.76/series.length}" y="${Math.min(y(0),y(v))}" width="${w*.7/series.length}" height="${Math.abs(y(v)-y(0))}" fill="${color}" rx="1"${interactive&&Math.abs(y(v)-y(0))<8?'':action}><title>${tip}</title></rect>${interactive&&Math.abs(y(v)-y(0))<8?`<rect x="${x(i)-w*.38+j*w*.76/series.length}" y="${Math.min(y(0),y(v))-4}" width="${w*.7/series.length}" height="12" fill="transparent"${action}><title>${tip}</title></rect>`:''}`:`<circle cx="${x(i)}" cy="${y(v)}" r="3" fill="${color}"><title>${tip}</title></circle>`})});rows.forEach((r,i)=>{if(i%Math.max(1,Math.ceil(rows.length/12))===0||i===rows.length-1)h+=`<text x="${x(i)}" y="173" text-anchor="middle">${esc(r.label)}</text>`});return h+'</svg><div class="vizlegend">'+series.map(a=>`<span><i style="background:${a[2]}"></i>${a[1]}</span>`).join('')+'</div>'}
 function graphMeter(v,max,label){let p=max>0?Math.max(0,Math.min(100,v/max*100)):0;return `<div class="vizmeter"><i style="width:${p}%;background:${p<25?'#df7777':p<50?'#d4a64d':'#42a58c'}"></i></div><p class="note">${esc(label)}</p>`}
 function graphRing(v,max){const p=max>0?Math.max(0,Math.min(100,v/max*100)):0;return `<svg class="vizring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="none" stroke="var(--line)" stroke-width="9"/><circle cx="50" cy="50" r="40" fill="none" stroke="#42a58c" stroke-width="9" stroke-dasharray="${p*2.513} 251.3" transform="rotate(-90 50 50)"/><text x="50" y="55" text-anchor="middle" style="font-size:18px;font-weight:bold">${Math.round(p)}%</text></svg>`}
-function annualGraph(){const rows=Array.from({length:12},(_,i)=>{let m=cur.slice(0,4)+'-'+String(i+1).padStart(2,'0'),q=m<S.start?{inc:0,exp:0}:calc(m);return {label:(i+1)+'月',m,inc:q.inc,exp:q.exp}});return graphBox('annual',graphSvg(rows,[['inc','収入','#528fcf'],['exp','支出','#df8585']],true)+'<div class="vizmonths">'+rows.map(r=>`<button data-graph-month="${r.m}" title="${yen(r.inc)} / ${yen(r.exp)}">${r.label}</button>`).join('')+'</div><p class="note">月を選択して明細を表示（登録済み・自動計上分）</p>')}
+function annualGraph(){const rows=Array.from({length:12},(_,i)=>{let m=cur.slice(0,4)+'-'+String(i+1).padStart(2,'0'),q=m<S.start?{inc:0,exp:0}:calc(m);return {label:(i+1)+'月',m,inc:q.inc,exp:q.exp}});return graphBox('annual',graphSvg(rows,[['inc','収入','#528fcf'],['exp','支出','#df8585']],true,true)+'<div class="vizmonths">'+rows.map(r=>`<button data-graph-month="${r.m}" title="${yen(r.inc)} / ${yen(r.exp)}">${r.label}</button>`).join('')+'</div><p class="note">青の棒で収入、赤の棒で支出の明細を表示。月ボタンは全明細。</p>')}
 function assetGraph(m){const count=Math.max(0,Math.min(assetRange===0?Infinity:assetRange,mi(m)-mi(S.start)+1)),rows=Array.from({length:count},(_,i)=>{const x=mf(mi(m)-count+1+i),q=calc(x),a=S.accs.filter(k=>k!==S.ext).reduce((s,k)=>s+(q.bal[k]||0),0),l=S.loans.reduce((s,l)=>s+loanInfo(l,x).rest,0),cc=S.tx.filter(t=>t.type==='exp'&&t.m<=x&&t.acc.startsWith('c:')).reduce((s,t)=>{const cd=S.cards.find(z=>'c:'+z.id===t.acc);return cd&&(t.dueDate?mi(t.dueDate.slice(0,7)):mi(t.m)+cd.delay)>mi(x)?s+t.amt:s},0);return {label:x.slice(2),a,l:l+cc,net:a-l-cc}});return graphBox('assets',`<div class="seg">${[[6,'6か月'],[12,'1年'],[0,'全期間']].map(([v,n])=>`<button data-asset-range="${v}" class="${assetRange===v?'on':''}">${n}</button>`).join('')}</div>`+graphSvg(rows,[['a','口座残高','#528fcf'],['l','負債','#df8585'],['net','純資産','#42a58c']]))}
 function retireGraph(p,age,ret,future,short){if(p.age==null||p.retire==null)return graphBox('retire','<p class="note">老後の条件を設定してください</p>');let start=Math.max(age,ret),end=Math.max(100,start+1),rows=Array.from({length:Math.ceil(end-start)+1},(_,i)=>({label:(start+i)+'歳',v:Math.max(0,future-i*12*short)}));return graphBox('retire',graphSvg(rows,[['v','予想資産','#528fcf']])+'<p class="note">条件を保存すると自動更新。資産残高は0円を下限として表示。</p>')}
 function graphSettings(){return '<div class="card"><h4>グラフ表示設定</h4>'+Object.entries(graphNames).map(([k,n])=>`<label class="fl c"><input type="checkbox" data-graph-pref="${k}" ${graphOn(k)?'checked':''}>${n}</label>`).join('')+'<p class="note">この端末に自動保存します。</p></div>'}
@@ -332,7 +368,7 @@ function home(){
   const dueHint=cd=>{const dates=[...new Set(S.tx.filter(t=>t.type==='exp'&&t.acc==='c:'+cd.id&&t.dueDate?.slice(0,7)===cur).map(t=>t.dueDate))].sort();return dates.length?'PDFの引落日 '+dates.map(pdfDate).join('・'):DL[cd.delay]+'払い'};
   const cardHtml=S.cards.length?`<div class="card"><h4>カード支払い（${ml(cur)}の引落分）</h4>`+(dues.length?dues.map(cd=>`<div class="row"><span>${esc(cd.name)}<small>${esc(dueHint(cd))}${cd.acc?'・引落 '+esc(cd.acc):''}</small></span><b>${yen(c.due[cd.id])}</b></div>`).join('')+`<div class="row"><span>合計</span><b>${yen(dt)}</b></div>`:'<span class="note">今月の引落はありません</span>')+'</div>':'';
   return monthNav()+`<div class="hero"><small>今月の残金</small><b>${yen(c.usable)}</b><small>口座残高の合計 − 今月の貯蓄</small></div>
-  <div class="card"><h4>口座残高（月末）</h4><div class="grid">${S.accs.filter(a=>a!==S.ext).map(a=>`<div><small>${esc(a)}</small><b class="${c.bal[a]<0?'neg':''}">${yen(c.bal[a])}</b></div>`).join('')}</div></div>
+  <div class="card" id="home-account-balances"><h4>口座残高（月末）</h4><div class="grid">${S.accs.filter(a=>a!==S.ext).map(a=>`<div><button type="button" class="account-tile" data-account-detail="${esc(a)}"><small>${esc(a)}</small><b class="${c.bal[a]<0?'neg':''}">${yen(c.bal[a])}</b></button></div>`).join('')}</div></div>
   <div class="card"><h4>今月の収支</h4>
   <div class="row" data-f="inc"><span>収入 ›</span><b class="pos">${yen(c.inc)}</b></div>
   <div class="row" data-f="exp"><span>支出 ›</span><b class="neg">${yen(c.exp)}</b></div>
@@ -345,16 +381,16 @@ let detailTheme='auto';try{detailTheme=localStorage.getItem(KEY+'-app-theme')||l
 if(!detailThemes.some(([v])=>v===detailTheme))detailTheme='auto';
 function applyTheme(){document.documentElement.dataset.theme=detailTheme;}
 applyTheme();
-let listMode='days',selectedDay='',collapsed=new Set();
-function graphBackBar(){return graphReturn?`<button class="graph-return" id="graph_back"><span>‹ ホームへ戻る（${graphReturn.kind==='pie'?'支出の内訳':'年間収支グラフ'}）</span></button>`:''}
+let listMode='days',selectedDay='',collapsed=new Set(),accountFilter=null,searchState={q:'',from:'',to:'',kind:'',fee:'',pay:''},searchLimit=100;
+function graphBackBar(){return graphReturn?`<button class="graph-return" id="graph_back"><span>‹ ホームへ戻る（${graphReturn.kind==='pie'?'支出の内訳':graphReturn.kind==='account'?'口座残高':'年間収支グラフ'}）</span></button>`:''}
 function rememberGraph(kind){
-  const id=kind==='pie'?'home-expense-chart':'home-annual-chart',el=document.getElementById(id);
+  const id=kind==='pie'?'home-expense-chart':kind==='account'?'home-account-balances':'home-annual-chart',el=document.getElementById(id);
   graphReturn={kind,id,month:cur,top:el?el.getBoundingClientRect().top:0,y:window.scrollY};
 }
 function returnToGraph(){
   const back=graphReturn;
   if(!back)return;
-  graphReturn=null;pieFilter=null;flt=null;selectedDay='';cur=back.month;view='home';
+  graphReturn=null;pieFilter=null;accountFilter=null;flt=null;selectedDay='';cur=back.month;view='home';
   graphClosed.delete(back.kind);render();
   const el=document.getElementById(back.id);
   // Restore the chart's position even when editing has changed the height of preceding cards.
@@ -372,19 +408,77 @@ function autoLoanRows(m){
 }
 function autoLoanRow(x,showDate=false){
   const date=showDate?'<small>'+esc(x.d)+(x.provisional?'（仮日付）':'')+'</small>':'';
+  if(x.autoFunding)return `<div class="row auto-loan-row" data-l="${esc(x.loanId)}"><span>${date}<small>ローン資金振替</small>${esc(x.note)}<span class="auto-loan-tag">自動振替</span><small>${esc(x.acc)} → ${esc(x.to)}</small></span><b>${yen(x.amt)} ›</b></div>`;
   return `<div class="row auto-loan-row" data-l="${esc(x.loanId)}"><span>${date}<small>ローン　${x.paid}／${x.periods}回</small>${esc(x.note)}<span class="auto-loan-tag">自動計上</span><small class="auto-loan-sub">${esc(x.acc?accName(x.acc):'引落口座なし（残高対象外）')}${x.provisional?' ・ 返済日未設定':''}</small></span><b class="neg">${yen(x.amt)} ›</b></div>`
 }
+function accountMonthRows(acc,m){
+  const rows=[];
+  function add(t,amt,date,sub){rows.push({t,amt,date,sub})}
+  for(const t of S.tx){
+    if(t.type==='inc'&&t.m===m&&t.acc===acc)add(t,t.amt,t.d||m+'-01','入金');
+    else if(t.type==='xfer'&&t.m===m&&(t.acc===acc||t.to===acc))add(t,(t.to===acc?t.amt:0)-(t.acc===acc?t.amt:0),t.d||m+'-01',t.acc+' → '+t.to);
+    else if(t.type==='exp'){
+      if(t.acc.startsWith('c:')){const c=S.cards.find(x=>'c:'+x.id===t.acc);if(!c||c.acc!==acc)continue;
+        const pm=payMonth(t),effective=t.m>pm?t.m:pm;if(effective!==m)continue;
+        const date=t.dueDate?.slice(0,7)===m?t.dueDate:t.m===m?(t.d||m+'-01'):m+'-'+String(new Date(+m.slice(0,4),+m.slice(5),0).getDate()).padStart(2,'0');
+        add(t,-t.amt,date,c.name+'（引落・利用 '+(t.d||t.m)+(t.dueDate?'':'／日付は目安')+'）')
+      }else if(t.m===m&&t.acc===acc)add(t,-t.amt,t.d||m+'-01','支出')
+    }
+  }
+  for(const t of [...autoLoanRows(m),...loanFundingRows(m)]){
+    if(t.autoFunding&&(t.acc===acc||t.to===acc))add(t,(t.to===acc?t.amt:0)-(t.acc===acc?t.amt:0),t.d,t.acc+' → '+t.to+'（自動振替）');
+    else if(!t.autoFunding&&t.acc===acc)add(t,-t.amt,t.d,'ローン自動計上')
+  }
+  return rows.sort((a,b)=>b.date.localeCompare(a.date))
+}
+function accountDetail(){
+  if(!S.accs.includes(accountFilter)){accountFilter=null;return list()}
+  const acc=accountFilter,q=calc(cur),prev=calc(mf(mi(cur)-1)),rows=accountMonthRows(acc,cur),incoming=rows.reduce((n,x)=>n+Math.max(0,x.amt),0),outgoing=rows.reduce((n,x)=>n+Math.max(0,-x.amt),0);
+  return graphBackBar()+monthNav()+`<div class="card"><h4>${esc(acc)}の口座明細</h4><div class="hero"><small>月末残高</small><b>${yen(q.bal[acc]||0)}</b></div><div class="account-summary"><div><small>前月末残高</small><b>${yen(prev.bal[acc]||0)}</b></div><div><small>当月の増減</small><b>${yen(incoming-outgoing)}</b></div><div><small>入金（振替含む）</small><b class="pos">${yen(incoming)}</b></div><div><small>出金（振替含む）</small><b class="neg">${yen(outgoing)}</b></div></div><p class="note">カードは利用月ではなく残高に反映される引落月で表示します。</p><div class="detail-list">${rows.map(({t,amt,date,sub})=>`<button type="button" class="detail-list-row account-row" ${t.autoLoan?'data-l="'+esc(t.loanId)+'"':'data-e="'+esc(t.id)+'"'}><span class="detail-primary"><span class="detail-name">${esc(t.note||t.item)}</span><span class="detail-sub">${esc(date)} ・ ${esc(sub)}</span><span class="detail-sub">${esc(t.item)}</span></span><span class="detail-value"><b class="${amt<0?'neg':'pos'}">${amt>0?'+':''}${yen(amt)}</b><i>›</i></span></button>`).join('')||'<p class="note">当月の口座移動はありません。</p>'}</div></div>`
+}
+function normalizedSearch(v){return String(v??'').normalize('NFKC').toLowerCase()}
+function searchRows(){
+  const q=searchState,words=normalizedSearch(q.q).trim().split(/\s+/).filter(Boolean),cards=new Map(S.cards.map(c=>['c:'+c.id,c]));
+  const latest=[cur,...S.tx.map(t=>t.m)].sort().at(-1),lo=q.from?q.from.slice(0,7):S.start,hi=q.to?q.to.slice(0,7):latest;
+  const rows=S.tx.slice(),a=mi(lo),b=mi(hi);
+  if(S.loans.length&&Number.isFinite(a)&&Number.isFinite(b)&&b>=a){
+    // Only generate virtual dates in the matching loan span; no synthetic rows are persisted.
+    for(let i=Math.max(a,Math.min(...S.loans.map(l=>mi(l.start))));i<=Math.min(b,Math.max(...S.loans.map(l=>mi(loanInfo(l,l.start).end))));i++){const m=mf(i);rows.push(...autoLoanRows(m),...loanFundingRows(m))}
+  }
+  return rows.filter(t=>{
+    const d=t.d||t.m+'-01',card=cards.get(t.acc),actual=card?.acc||t.acc;
+    if(q.from&&d<q.from||q.to&&d>q.to)return false;
+    if(q.kind&&t.type!==q.kind)return false;
+    if(q.fee&&t.item!==q.fee)return false;
+    if(q.pay){const isCard=q.pay.startsWith('c:');if(isCard?t.acc!==q.pay:actual!==q.pay&&t.to!==q.pay)return false}
+    const hay=normalizedSearch([t.note,t.item,t.loanName,t.acc,t.to,card?.name,actual,d,t.amt,yen(t.amt)].join(' '));
+    return words.every(w=>hay.includes(w))
+  }).sort((a,b)=>(b.d||b.m).localeCompare(a.d||a.m))
+}
+function searchPage(){
+  const q=searchState,rows=searchRows(),inc=rows.filter(t=>t.type==='inc').reduce((n,t)=>n+t.amt,0),exp=rows.filter(t=>t.type==='exp'||t.type==='xfer'&&t.asExp).reduce((n,t)=>n+t.amt,0);
+  const options=(list,v)=>list.map(x=>{const [key,label]=Array.isArray(x)?x:[x,x];return `<option value="${esc(key)}" ${key===v?'selected':''}>${esc(label)}</option>`}).join('');
+  const fees=[...new Set([...S.inc,...S.exp,...S.xi,...S.loans.map(l=>'ローン・'+l.name),'ローン資金振替'])];
+  return graphBackBar()+`<div class="seg"><button data-mode="days">日付別明細</button><button data-mode="calendar">カレンダー</button><button data-mode="search" class="on">検索</button></div><div class="card"><h4>明細検索</h4><div class="search-grid"><label class="search-wide">キーワード<input id="sr_q" value="${esc(q.q)}" placeholder="店名・備考・金額など"></label><label>開始日<input id="sr_from" type="date" value="${esc(q.from)}"></label><label>終了日<input id="sr_to" type="date" value="${esc(q.to)}"></label><label>区分<select id="sr_kind">${options([['','すべて'],['inc','収入'],['exp','支出'],['xfer','振替']],q.kind)}</select></label><label>費目<select id="sr_fee">${options([['','すべて'],...fees],q.fee)}</select></label><label class="search-wide">口座・支払方法<select id="sr_pay">${options([['','すべて'],...S.accs,...S.cards.map(c=>['c:'+c.id,c.name+(c.linkedMethod?'（連携支払）':'（カード）')])],q.pay)}</select></label></div><div class="btns"><button id="sr_reset">解除</button><button id="sr_apply" class="pri">検索</button></div></div><div class="card"><h4>検索結果　${rows.length}件</h4><p class="note">収入 ${yen(inc)} ・ 支出 ${yen(exp)}（振替は支出対象のみ）</p>${rows.slice(0,searchLimit).map(t=>t.autoLoan?autoLoanRow(t,true):`<div class="row" data-e="${esc(t.id)}"><span><small>${esc(t.d||t.m)} ・ ${esc(t.item)}</small>${esc(t.note||t.item)}<small>${esc(t.type==='xfer'?t.acc+' → '+t.to:accName(t.acc))}</small></span><b class="${t.type==='inc'?'pos':t.type==='exp'||t.asExp?'neg':''}">${yen(t.amt)} ›</b></div>`).join('')||'<p class="note">該当する明細はありません。</p>'}${rows.length>searchLimit?'<button class="btn" id="sr_more">さらに表示（100件）</button>':''}</div>`
+}
+function applySearch(){
+  const next={};for(const k of ['q','from','to','kind','fee','pay'])next[k]=$('#sr_'+k).value;
+  if(next.from&&next.to&&next.from>next.to){toast('開始日を終了日以前にしてください');return}
+  searchState=next;searchLimit=100;render()
+}
 function list(){
+  if(accountFilter!==null)return accountDetail();
+  if(listMode==='search'&&!pieFilter)return searchPage();
   if(pieFilter){
     const keys=pieFilter.keys,rows=[...S.tx.filter(x=>x.m===cur&&(x.type==='exp'||x.type==='xfer'&&x.asExp)&&keys.includes(JSON.stringify([x.type,x.item]))),...autoLoanRows(cur).filter(x=>keys.includes(JSON.stringify(['loan',x.item])))].sort((a,b)=>(b.d||b.m).localeCompare(a.d||a.m)),total=rows.reduce((n,x)=>n+Number(x.amt),0);
     return graphBackBar()+monthNav()+`<div class="card"><h4>${esc(pieFilter.name)}の明細</h4><p>${rows.length}件　合計 <b>${yen(total)}</b></p>${rows.map(x=>x.autoLoan?autoLoanRow(x,true):`<div class="row" data-e="${esc(x.id)}"><span><small>${esc(x.d||x.m+'-01')}　${esc(x.item)}</small>${esc(x.note||x.item)}<small>${esc(accName(x.acc))}</small></span><b class="neg">${yen(x.amt)} ›</b></div>`).join('')}${!rows.length?'<p class="note">明細はありません。</p>':''}</div>`
   }
 
-  const allRows=[...S.tx.filter(x=>x.m===cur),...autoLoanRows(cur)],t=allRows.filter(x=>!flt||(flt==='inc'?x.type==='inc':x.type==='exp'||x.type==='xfer'&&x.asExp));
+  const allRows=[...S.tx.filter(x=>x.m===cur),...autoLoanRows(cur),...loanFundingRows(cur)],t=allRows.filter(x=>!flt||(flt==='inc'?x.type==='inc':x.type==='exp'||x.type==='xfer'&&x.asExp));
   const q=calc(cur), groups=new Map();
   for(const x of t){const d=x.d||x.m+'-01';if(!groups.has(d))groups.set(d,[]);groups.get(d).push(x)}
   const sums=rows=>[rows.filter(x=>x.type==='inc').reduce((n,x)=>n+Number(x.amt),0),rows.filter(x=>x.type==='exp'||x.type==='xfer'&&x.asExp).reduce((n,x)=>n+Number(x.amt),0)];
-  let h=graphBackBar()+monthNav()+`<div class="seg"><button data-mode="days" class="${listMode==='days'?'on':''}">日付別明細</button><button data-mode="calendar" class="${listMode==='calendar'?'on':''}">カレンダー</button></div><div class="card daytot"><div>収入<b class="income">${yen(q.inc)}</b></div><div>支出<b class="neg">${yen(q.exp)}</b></div><div>収支合計<b>${yen(q.inc-q.exp)}</b></div></div>`;
+  let h=graphBackBar()+monthNav()+`<div class="seg"><button data-mode="days" class="${listMode==='days'?'on':''}">日付別明細</button><button data-mode="calendar" class="${listMode==='calendar'?'on':''}">カレンダー</button><button data-mode="search">検索</button></div><div class="card daytot"><div>収入<b class="income">${yen(q.inc)}</b></div><div>支出<b class="neg">${yen(q.exp)}</b></div><div>収支合計<b>${yen(q.inc-q.exp)}</b></div></div>`;
   if(flt)h+=`<div class="card">絞り込み：${flt==='inc'?'収入':'支出'} <button id="fclr">解除</button></div>`;
   if(listMode==='calendar'){
     const y=+cur.slice(0,4),m=+cur.slice(5),first=new Date(y,m-1,1).getDay(),n=new Date(y,m,0).getDate();
@@ -437,7 +531,7 @@ function loans(){
   const qtot=loanTotals(cur),tot=qtot.total;
   return monthNav()+`<div class="card"><h4>${ml(cur)}の返済合計</h4><b style="font-size:26px">${yen(tot)}</b><div class="row"><span>明細連動</span><b>${yen(qtot.linked)}</b></div><div class="row"><span>自動計上</span><b>${yen(qtot.auto)}</b></div></div>` +linkedLoanView(cur)+`<div class="card"><h4>自動計上のローン</h4><p class="note">元金と返済期間が分かるローンを登録します。既に明細連動で管理している返済は追加しないでください。</p></div>`+
   S.loans.map(l=>{const q=loanInfo(l,cur);return`<div class="card" data-l="${l.id}"><div class="row" style="border:0;padding:0"><b>${esc(l.name)}</b><span>${q.active?yen(q.mo)+'／月':'<span class="note">返済なし</span>'}</span></div>
-  <div class="note">開始：${ml(l.start)}（${q.n}回）${l.note?'・'+esc(l.note):''}</div><div class="note">返済日：${esc(loanPayLabel(l))}</div><div class="loan-end-label">返済終了予定：<b>${esc(loanEndLabel(l))}</b></div>
+  <div class="note">開始：${ml(l.start)}（${q.n}回）${l.note?'・'+esc(l.note):''}</div><div class="note">返済日：${esc(loanPayLabel(l))}</div>${loanFundingRule(l)?`<div class="note">自動振替：${esc(l.fundAcc)} → ${esc(l.acc)}（${esc(ml(l.fundStart))}から）</div>`:''}<div class="loan-end-label">返済終了予定：<b>${esc(loanEndLabel(l))}</b></div>
   ${graphBox('loan',graphRing(q.paid,q.n)+graphSvg(Array.from({length:Math.min(12,Math.max(1,q.n-q.paid+1))},(_,i)=>{let off=Math.round(i*Math.max(0,q.n-q.paid)/Math.max(1,Math.min(12,q.n-q.paid+1)-1));return {label:mf(mi(cur)+off).slice(2),v:loanInfo(l,mf(mi(cur)+off)).rest}}),[['v','残債','#528fcf']]))}<div class="bar"><i style="width:${q.paid/q.n*100}%"></i></div>
   <div class="row" style="border:0;padding:6px 0 0"><span class="note">${q.paid}／${q.n}回</span><span>残り ${yen(q.rest)}</span></div></div>`}).join('')+`<button class="btn" id="addloan">＋ 自動計上のローンを追加</button>`;
 }
@@ -591,7 +685,7 @@ function render(){
 }
 
 /* ---------- generic form ---------- */
-const moneyField=f=>f.t==='number'&&!['age','retire','years','months','delay','defenseTarget','payDay'].includes(f.k);
+const moneyField=f=>f.t==='number'&&!['age','retire','years','months','delay','defenseTarget','payDay','fundDay'].includes(f.k);
 const moneyText=v=>v==null||v===''?'':String(v).replace(/\B(?=(\d{3})+(?!\d))/g,',');
 const moneyRaw=v=>String(v).replace(/,/g,'');
 document.addEventListener('focusin',e=>{if(e.target.matches('[data-money]'))e.target.value=moneyRaw(e.target.value)});
@@ -624,10 +718,10 @@ function openForm(title,fieldsFn,v,onSave,onDel,options={}){
       if(f.t==='sel')return`<label class="fl">${f.l}<select id="${id}">${f.o.map(o=>{const a=Array.isArray(o)?o:[o,o];return`<option value="${esc(a[0])}" ${String(a[0])===String(v[f.k])?'selected':''}>${esc(a[1])}</option>`}).join('')}</select></label>`;
       if(f.t==='chk')return`<label class="fl c"><input type="checkbox" id="${id}" ${v[f.k]?'checked':''}>${f.l}</label>`;
       const input=`<input id="${id}" type="${moneyField(f)?'text':f.t}" ${f.t==='number'?'inputmode="numeric"':''} ${moneyField(f)?'data-money':''} value="${esc(moneyField(f)?moneyText(v[f.k]):v[f.k]==null?'':v[f.k])}">`;
-      if(compactMode&&(moneyField(f)||loanMode&&['months','payDay'].includes(f.k)))return `<label class="fl">${f.l}<span class="entry-money">${input}<span class="money-unit">${loanMode&&f.k==='months'?'か月':loanMode&&f.k==='payDay'?'日':'円'}</span></span></label>`;
+      if(compactMode&&(moneyField(f)||loanMode&&['months','payDay','fundDay'].includes(f.k)))return `<label class="fl">${f.l}<span class="entry-money">${input}<span class="money-unit">${loanMode&&f.k==='months'?'か月':loanMode&&['payDay','fundDay'].includes(f.k)?'日':'円'}</span></span></label>`;
       if(entryMode&&f.k==='loanEndDate')return `<label class="fl">${f.l}${input}</label><p class="loan-end-note linked-end-note">同じローン名の返済明細に共通。空欄で保存すると解除します。</p>`;
       return `<label class="fl">${f.l}${!compactMode&&moneyField(f)?'（円）':''}${input}</label>`;
-    }).join('')+(loanMode?'<p id="loan_end_preview" role="status"></p><p class="loan-end-note">終了日を入力すると返済期間を自動計算します。毎月の返済日は1〜31日（31は月末）。空欄は月末に仮表示し、最終月は終了予定日を優先します。</p>':'')+`${v.copyFn?'<div class="btns"><button id="f_c0">当月にコピー</button><button id="f_c1">次月にコピー</button></div>':''}<div class="btns">${onDel?'<button id="f_del" class="danger">削除</button>':''}<button id="f_cancel">閉じる</button><button id="f_ok" class="pri">保存</button></div>`;
+    }).join('')+(loanMode?'<p id="loan_end_preview" role="status"></p><p class="loan-end-note">終了日を入力すると返済期間を自動計算します。毎月の返済日は1〜31日（31は月末）。空欄は月末に仮表示し、最終月は終了予定日を優先します。</p><p class="loan-funding-note">振替元口座を選ぶと返済額を引落口座へ自動振替します。振替開始月以降が対象。振替日は空欄なら返済日、返済日より後の場合も返済日になります。同月の同額・同方向の支出対象外振替がある場合は1件ずつ自動振替を省略します。</p>':'')+`${v.copyFn?'<div class="btns"><button id="f_c0">当月にコピー</button><button id="f_c1">次月にコピー</button></div>':''}<div class="btns">${onDel?'<button id="f_del" class="danger">削除</button>':''}<button id="f_cancel">閉じる</button><button id="f_ok" class="pri">保存</button></div>`;
     const collect=()=>{fs.forEach(f=>{const e=$('#f_'+f.k);if(e)v[f.k]=f.t==='chk'?e.checked:f.t==='number'?(e.value===''?'':+(moneyField(f)?moneyRaw(e.value):e.value)):e.value});if(entryMode&&v.type==='exp'&&v.loanPayment)syncEntryLoanDate(v)};
     if(entryMode&&$('#f_loanEndDate')){
       const update=()=>{collect();$('#f_loanEndDate').value=v.loanEndDate||''};
@@ -678,7 +772,7 @@ function editEntry(id){
   },ex?()=>{S.tx=S.tx.filter(t=>t.id!==id)}:null);
 }
 function loanFields(){
-  return [{k:'name',t:'text',l:'用途'},{k:'amount',t:'number',l:'金額'},{k:'start',t:'month',l:'開始月'},{k:'payDay',t:'number',l:'毎月の返済日'},{k:'endDate',t:'date',l:'終了予定日'},{k:'months',t:'number',l:'返済期間'},{k:'acc',t:'sel',l:'引落口座',o:[['','なし（残高対象外）'],...S.accs.filter(a=>a!==S.ext)]},{k:'note',t:'text',l:'備考'}];
+  return [{k:'name',t:'text',l:'用途'},{k:'amount',t:'number',l:'金額'},{k:'start',t:'month',l:'開始月'},{k:'payDay',t:'number',l:'毎月の返済日'},{k:'endDate',t:'date',l:'終了予定日'},{k:'months',t:'number',l:'返済期間'},{k:'acc',t:'sel',l:'引落口座',o:[['','なし（残高対象外）'],...S.accs.filter(a=>a!==S.ext)]},{k:'fundAcc',t:'sel',l:'振替元口座',o:[['','振替なし'],...S.accs.filter(a=>a!==S.ext)]},{k:'fundStart',t:'month',l:'振替開始月'},{k:'fundDay',t:'number',l:'振替日（任意）'},{k:'note',t:'text',l:'備考'}];
 }
 function updateLoanEndForm(){
   const start=$('#f_start').value,end=$('#f_endDate').value,months=$('#f_months'),preview=$('#loan_end_preview');
@@ -694,15 +788,17 @@ function updateLoanEndForm(){
 }
 function editLoan(id){
   const ex=S.loans.find(l=>l.id===id);
-  const v=ex?{...ex,months:loanPeriods(ex),payDay:loanPayDay(ex)??'',endDate:isLoanDate(ex.endDate)&&ex.endDate.slice(0,7)===loanInfo(ex,ex.start).end?ex.endDate:''}:{name:'',amount:'',months:60,start:cur,payDay:'',endDate:'',acc:'',note:''};
+  const v=ex?{...ex,months:loanPeriods(ex),payDay:loanPayDay(ex)??'',fundAcc:ex.fundAcc||'',fundStart:ex.fundStart||cur,fundDay:ex.fundDay??'',endDate:isLoanDate(ex.endDate)&&ex.endDate.slice(0,7)===loanInfo(ex,ex.start).end?ex.endDate:''}:{name:'',amount:'',months:60,start:cur,payDay:'',fundAcc:'',fundStart:cur,fundDay:'',endDate:'',acc:'',note:''};
   openForm(ex?'ローンを編集':'ローンを追加',loanFields,v,v=>{
     const n=v.endDate?loanEndMonths(v.start,v.endDate):Number(v.months);
     if(!String(v.name||'').trim()||!Number.isFinite(v.amount)||!(v.amount>0)||!Number.isSafeInteger(n)||n<=0||n>12000||!isLoanMonth(v.start)||!isLoanMonth(mf(mi(v.start)+n-1))){toast('用途・金額・開始月・終了日または返済期間を正しく入力してください');return false}
     if(v.endDate&&!isLoanDate(v.endDate)){toast('正しい終了予定日を入力してください');return false}
     if(v.payDay!==''&&loanPayDay(v)===null){toast('毎月の返済日は1〜31日、または空欄で入力してください');return false}
+    if(v.fundAcc&&(!v.acc||v.acc===v.fundAcc||!S.accs.includes(v.acc)||!S.accs.includes(v.fundAcc)||!isLoanMonth(v.fundStart)||v.fundStart>mf(mi(v.start)+n-1))){toast('振替元・引落口座を別々に設定し、振替開始月を返済終了月以前にしてください');return false}
+    if(v.fundAcc&&v.fundDay!==''&&(!Number.isInteger(v.fundDay)||v.fundDay<1||v.fundDay>31)){toast('振替日は1〜31日、または空欄で入力してください');return false}
     if(S.tx.some(t=>t.type==='exp'&&t.loanPayment===true&&linkedLoanName(t).trim()===v.name.trim())){toast('同名の明細連動ローンがあります。二重計上を避けてください');return false}
     if(!ex&&S.tx.some(t=>t.type==='exp'&&t.loanPayment===true)&&!confirm('このローンは既存の返済明細と重複していませんか？ 自動計上すると新たに支出へ加算されます。登録しますか？'))return false;
-    const o={id:ex?ex.id:uid(),name:v.name,amount:+v.amount,years:n/12,start:v.start,payDay:loanPayDay(v),endDate:v.endDate||'',acc:v.acc||'',note:v.note};
+    const o={id:ex?ex.id:uid(),name:v.name,amount:+v.amount,years:n/12,start:v.start,payDay:loanPayDay(v),fundAcc:v.fundAcc||'',fundStart:v.fundAcc?v.fundStart:'',fundDay:v.fundAcc&&v.fundDay!==''?v.fundDay:null,endDate:v.endDate||'',acc:v.acc||'',note:v.note};
     if(ex)Object.assign(ex,o);else S.loans.push(o);
   },ex?()=>{S.loans=S.loans.filter(l=>l.id!==id)}:null);
 }
@@ -783,7 +879,7 @@ function prepareBackup(raw){
   d.cards.forEach(c=>{c.delay=+c.delay;c.acc=c.acc||''});
   const cardIds=new Set(d.cards.map(c=>'c:'+c.id)),add=(k,v)=>{if(typeof v!=='string'||!v.trim())throw Error('明細の登録先または費目が空欄です');if(!d[k].includes(v))d[k].push(v)};
   for(const c of d.cards)if(c.acc)add('accs',c.acc);
-  for(const l of d.loans){if(!l||typeof l!=='object')throw Error('ローン情報が不正です');if(l.acc)add('accs',l.acc)}
+  for(const l of d.loans){if(!l||typeof l!=='object')throw Error('ローン情報が不正です');if(l.acc)add('accs',l.acc);if(l.fundAcc)add('accs',l.fundAcc)}
   for(const t of d.tx){
     if(!t||!['inc','exp','xfer'].includes(t.type)||typeof t.acc!=='string'||!t.acc||!Number.isFinite(t.amt)||!/^\d{4}-(0[1-9]|1[0-2])$/.test(t.m||''))throw Error('明細データに不正な項目があります');
     if(t.type==='exp'&&t.acc.startsWith('c:')){if(!cardIds.has(t.acc))throw Error('登録先カード情報が見つからない明細があります。元のバックアップを確認してください')}
@@ -828,7 +924,7 @@ function applyBackup(onlyMasters=false){
   if(!confirm(msg))return;
   try{localStorage.setItem(KEY,JSON.stringify(next))}catch(e){toast('保存できませんでした。現在のデータは変更していません');return}
   S=next;
-  if(!onlyMasters){homeGroup=null;fixedDrill=null;pieFilter=null;graphReturn=null;flt=null;selectedDay='';if(cur<S.start)cur=S.start;}
+  if(!onlyMasters){homeGroup=null;fixedDrill=null;pieFilter=null;graphReturn=null;accountFilter=null;flt=null;selectedDay='';if(cur<S.start)cur=S.start;}
   render();
   $('#bk_preview').textContent=(onlyMasters?added+'。追加済み：':'復元済み：')+backupSummary(S);
   toast(onlyMasters?'マスターを追加しました':'明細とマスターを復元しました')
@@ -1043,7 +1139,7 @@ function renderPdfPreview(out,info){
     const entries=selected.map(([r,item,dest])=>({id:uid(),m:r.date.slice(0,7),d:r.date,type:'exp',item,amt:r.amount,acc:dest||'c:'+card.id,note:r.shop,dueDate:info.due,pdfKey:r.importKey}));
     const next={...S,lastImport:new Date().toISOString(),cards:old?S.cards:[...S.cards,card],exp:[...new Set([...S.exp,...entries.map(r=>r.item)])],tx:[...S.tx,...entries]};
     try{localStorage.setItem(KEY,JSON.stringify(next))}catch(e){$('#pdf_selected').textContent='保存できませんでした。既存の明細は変更していません。';return}
-    S=next;cur=entries.reduce((m,r)=>r.m>m?r.m:m,entries[0].m);view='list';graphReturn=null;pieFilter=null;flt=null;selectedDay='';
+    S=next;cur=entries.reduce((m,r)=>r.m>m?r.m:m,entries[0].m);view='list';listMode='days';graphReturn=null;pieFilter=null;accountFilter=null;flt=null;selectedDay='';
     ++pdfReadToken;closeImport();window.scrollTo(0,0);toast(entries.length+'件を登録しました');
   };
 }
@@ -1214,7 +1310,7 @@ function renderImagePreview(out,info,lib,imageUrl){
     const entries=rows.map(r=>({id:uid(),m:r.date.value.slice(0,7),d:r.date.value,type:'exp',item:r.cat.value,amt:getAmount(r),acc:rowDestination(r.flag,'c:'+card.id),note:r.shop.value.trim(),...(due.value?{dueDate:due.value}:{}),...(r.data.imageKey?{imageKey:r.data.imageKey}:{}),...(when(r)?{importTime:when(r)}:{})}));
     const next={...S,lastImport:new Date().toISOString(),cards:old?S.cards:[...S.cards,card],exp:[...new Set([...S.exp,...entries.map(x=>x.item)])],tx:[...S.tx,...entries]};
     try{localStorage.setItem(KEY,JSON.stringify(next))}catch(e){$('#img_review').textContent='保存できませんでした。既存の明細は変更していません。';return}
-    S=next;cur=entries.reduce((m,r)=>r.m>m?r.m:m,entries[0].m);view='list';graphReturn=null;pieFilter=null;flt=null;selectedDay='';
+    S=next;cur=entries.reduce((m,r)=>r.m>m?r.m:m,entries[0].m);view='list';listMode='days';graphReturn=null;pieFilter=null;accountFilter=null;flt=null;selectedDay='';
     closeImport();window.scrollTo(0,0);toast(entries.length+'件を登録しました');
   };
   refresh();
@@ -1424,32 +1520,36 @@ function drawPayPayReview(out,rows){
     const next={...S,lastImport:new Date().toISOString(),cards,accs:accounts,init,exp:[...new Set([...S.exp,...entries.map(x=>x.item)])],tx:[...S.tx,...entries]};
     try{localStorage.setItem(KEY,JSON.stringify(next));}
     catch{$('#csv_review').textContent='保存できませんでした。既存の明細は変更していません。';return;}
-    S=next;cur=entries.reduce((a,x)=>a>x.m?a:x.m,entries[0].m);view='list';graphReturn=null;pieFilter=null;flt=null;selectedDay='';++csvGeneration;
+    S=next;cur=entries.reduce((a,x)=>a>x.m?a:x.m,entries[0].m);view='list';listMode='days';graphReturn=null;pieFilter=null;accountFilter=null;flt=null;selectedDay='';++csvGeneration;
     closeImport();window.scrollTo(0,0);toast(entries.length+'件を登録しました');
   };
   refresh();
 }
 
-document.addEventListener('keydown',e=>{if(e.target.id==='cg_new'&&e.key==='Enter'){e.preventDefault();changeCategory('add');return}if(e.target.matches('svg [data-pie-index],svg [data-fixed-group],svg [data-fixed-record]')&&(e.key==='Enter'||e.key===' ')){e.preventDefault();e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}))}});
+document.addEventListener('keydown',e=>{if(e.target.id==='sr_q'&&e.key==='Enter'){e.preventDefault();applySearch();return}if(e.target.id==='cg_new'&&e.key==='Enter'){e.preventDefault();changeCategory('add');return}if(e.target.matches('svg [data-pie-index],svg [data-fixed-group],svg [data-fixed-record],svg [data-graph-month]')&&(e.key==='Enter'||e.key===' ')){e.preventDefault();e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}))}});
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
   const g=s=>e.target.closest(s);
   let el;
-  if(el=g('[data-pie-index]')){const item=pieGroups[+el.dataset.pieIndex];if(!item)return;if(homeGroup===null){showHomeGroup(item.name);return}rememberGraph('pie');pieFilter=item;view='list';flt=null;selectedDay='';render();window.scrollTo(0,0)}
+  if(el=g('[data-account-detail]')){rememberGraph('account');accountFilter=el.dataset.accountDetail;pieFilter=null;flt=null;view='list';selectedDay='';render();window.scrollTo(0,0)}
+  else if(el=g('[data-pie-index]')){const item=pieGroups[+el.dataset.pieIndex];if(!item)return;if(homeGroup===null){showHomeGroup(item.name);return}rememberGraph('pie');accountFilter=null;pieFilter=item;view='list';flt=null;selectedDay='';render();window.scrollTo(0,0)}
   else if(g('[data-home-group-back]'))showHomeGroup(null)
   else if(g('#graph_back')){returnToGraph()}
-  else if(el=g('[data-graph-month]')){rememberGraph('annual');pieFilter=null;cur=el.dataset.graphMonth;view='list';flt=null;selectedDay='';render();window.scrollTo(0,0)}
+  else if(el=g('[data-graph-month]')){rememberGraph('annual');pieFilter=null;accountFilter=null;cur=el.dataset.graphMonth;view='list';listMode='days';flt=el.dataset.graphKind||null;selectedDay='';render();window.scrollTo(0,0)}
   else if(el=g('[data-asset-range]')){assetRange=+el.dataset.assetRange;render()}
-  else if(g('[data-life-loans]')){view='loans';cur=lifeMonth();graphReturn=null;pieFilter=null;flt=null;selectedDay='';render();window.scrollTo(0,0)}
+  else if(g('[data-life-loans]')){view='loans';cur=lifeMonth();graphReturn=null;pieFilter=null;accountFilter=null;flt=null;selectedDay='';render();window.scrollTo(0,0)}
   else if(el=g('[data-life-edit]'))editLife(el.dataset.lifeEdit);
   else if(el=g('[data-fixed-group]'))showFixedDrill(el.dataset.fixedGroup);
   else if(g('[data-fixed-back]'))showFixedDrill(null);
   else if(el=g('[data-fixed-record]'))editLife('fixed',el.dataset.fixedRecord);
   else if(el=g('[data-life-record]'))editLife(...el.dataset.lifeRecord.split(':'));
-  else if(el=g('[data-mode]')){listMode=el.dataset.mode;selectedDay='';render()}
+  else if(el=g('[data-mode]')){listMode=el.dataset.mode;selectedDay='';if(listMode==='search'){flt=null;pieFilter=null;accountFilter=null}render()}
+  else if(g('#sr_apply'))applySearch();
+  else if(g('#sr_reset')){searchState={q:'',from:'',to:'',kind:'',fee:'',pay:''};searchLimit=100;render()}
+  else if(g('#sr_more')){searchLimit+=100;render()}
   else if(el=g('[data-day]')){selectedDay=el.dataset.day;render()}
   else if(el=g('[data-nav]')){selectedDay='';cur=mf(mi(cur)+ +el.dataset.nav);render()}
-  else if(el=g('[data-t]')){if(el.dataset.t==='home'&&view==='list'&&graphReturn){returnToGraph();return}if(view==='imports')importScroll=window.scrollY;view=el.dataset.t;homeGroup=null;fixedDrill=null;graphReturn=null;pieFilter=null;flt=null;selectedDay='';render();window.scrollTo(0,view==='imports'?importScroll:0)}
+  else if(el=g('[data-t]')){if(el.dataset.t==='home'&&view==='list'&&graphReturn){returnToGraph();return}if(view==='imports')importScroll=window.scrollY;view=el.dataset.t;homeGroup=null;fixedDrill=null;graphReturn=null;pieFilter=null;accountFilter=null;flt=null;selectedDay='';render();window.scrollTo(0,view==='imports'?importScroll:0)}
   else if(g('#fab'))editEntry();
   else if(g('#open_pdf'))armPdfImport();
   else if(g('#open_img'))armImageImport();
@@ -1457,7 +1557,7 @@ document.addEventListener('click',e=>{
   else if(el=g('[data-e]'))editEntry(el.dataset.e);
   else if(g('.viz')){}
   else if(el=g('[data-l]'))editLoan(el.dataset.l);
-  else if(el=g('[data-f]')){graphReturn=null;pieFilter=null;flt=el.dataset.f;view='list';render();window.scrollTo(0,0)}
+  else if(el=g('[data-f]')){graphReturn=null;pieFilter=null;accountFilter=null;listMode='days';flt=el.dataset.f;view='list';render();window.scrollTo(0,0)}
   else if(g('#fclr')){flt=null;render()}
   else if(g('#cg_add'))changeCategory('add');
   else if(el=g('[data-cg-move]'))changeCategory('move',+el.dataset.cgMove,+el.dataset.dir);
@@ -1477,7 +1577,7 @@ document.addEventListener('click',e=>{
     S.accs.forEach((o,i)=>{mp[o]=names[i];init[names[i]]=+moneyRaw(document.querySelector('[data-init="'+i+'"]').value)||0});
     S.tx.forEach(t=>{t.acc=mp[t.acc]||t.acc;if(t.to)t.to=mp[t.to]||t.to});
     if(mp[S.ext])S.ext=mp[S.ext];if(S.life?.fixed)S.life.fixed.forEach(x=>{if(mp[x.payAcc])x.payAcc=mp[x.payAcc]});
-    S.cards.forEach(c=>{if(c.acc)c.acc=mp[c.acc]||c.acc});S.loans.forEach(l=>{if(l.acc)l.acc=mp[l.acc]||l.acc});
+    S.cards.forEach(c=>{if(c.acc)c.acc=mp[c.acc]||c.acc});S.loans.forEach(l=>{if(l.acc)l.acc=mp[l.acc]||l.acc;if(l.fundAcc)l.fundAcc=mp[l.fundAcc]||l.fundAcc});
     S.accs=names;S.init=init;
     const sp=id=>$(id).value.split(',').map(s=>s.trim()).filter(Boolean);
     const ns=$('#s_start').value;if(ns&&ns!==S.start){S.start=ns;cur=ns}

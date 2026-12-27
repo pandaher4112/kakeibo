@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="家計簿">
 <title>家計簿</title>
-<!-- V8.7.0: ダークテーマ・アイコン・カードデザイン統一 -->
+<!-- V8.8.0: レシートOCR取り込み・一括設定・重複防止 -->
 <style>
 :root{--bg:#f3f5f9;--card:#fff;--tx:#1c2430;--sub:#6b7686;--ac:#2f6fed;--line:#e3e7ee;--neg:#d6453d;--pos:#1f9d62;--hero:#2f6fed;color-scheme:light;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -286,6 +286,26 @@ body[data-list-icons="off"] .detail-key>.ui-badge.legend svg{display:none}
 @media(max-width:360px){.ui-badge{width:29px;height:29px;border-radius:9px}.ui-badge svg{width:16px;height:16px}.ui-row{gap:6px}.account-tile .account-name{gap:4px}.account-tile{padding:8px}.ui-flow-tile{padding:9px}.theme-swatches{gap:4px}.theme-swatch{font-size:10px}}
 .visual-edit-inline,.cg-fee .visual-edit-inline{display:flex;align-items:center;gap:4px;border:0;background:transparent;text-align:left;padding:0;color:var(--tx);font:inherit;min-width:0;max-width:100%;cursor:pointer;overflow-wrap:anywhere}.visual-edit-inline span:last-child{min-width:0;overflow-wrap:anywhere}.cg-fee .visual-edit-inline .ui-badge{width:24px;height:24px}.cg-fee .visual-edit-inline .ui-badge svg{width:15px;height:15px}
 .ui-button-icon{width:17px;height:17px;vertical-align:-3px;margin-right:6px;color:currentColor}.viz summary .ui-button-icon{color:var(--ac);width:15px;height:15px}
+
+/* V8.8 receipt capture and review */
+#open_receipt[hidden],#receipt_bulk[hidden],#receipt_confirm_area[hidden],#receipt_panel [hidden]{display:none!important}
+#open_receipt,.receipt-commit{background:var(--ac);color:var(--ink-on-ac);border-color:var(--ac)}
+.receipt-upload{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.receipt-file-btn{display:flex;align-items:center;justify-content:center;gap:4px;min-height:48px;text-align:center;cursor:pointer;font-size:14px;padding:9px 3px}
+.receipt-file-btn svg{flex:none;margin:0}
+.receipt-bulk,.receipt-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.receipt-fields .fl,.receipt-bulk .fl{min-width:0;margin:0 0 6px}
+.receipt-wide{grid-column:1/-1}.receipt-row{padding:13px;margin:12px 0;background:var(--card);box-shadow:none}
+.receipt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.receipt-number{font-weight:700;color:var(--ac)}.receipt-head button{background:var(--bg);border:1px solid var(--line);border-radius:9px;color:var(--neg);padding:6px 10px;min-height:38px}
+.receipt-photo{margin:6px 0 10px;overflow:hidden}.receipt-photo img{display:block;max-width:100%;max-height:360px;object-fit:contain;margin:8px auto}
+.receipt-rotate{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end}.receipt-rotate .btn{font-size:12px;padding:10px 4px}
+.receipt-amount input{font-weight:700;font-size:20px!important}.receipt-fields input,.receipt-fields select{min-width:0;width:100%}
+.receipt-candidates,.receipt-ocr{margin:10px 0;color:var(--sub);font-size:13px}.receipt-candidates summary,.receipt-ocr summary,.receipt-photo summary{cursor:pointer;padding:7px 0}
+.receipt-candidates button,.receipt-ocr button{font-size:13px;margin-top:6px;min-height:42px}.receipt-ocr textarea{min-height:110px;margin-top:6px}
+.receipt-comparison{margin:8px 0}.receipt-new{color:var(--pos);font-weight:600;font-size:13px}.receipt-warning{color:var(--neg);font-weight:600;font-size:13px}
+.receipt-check{padding:9px 0 3px;border-top:1px solid var(--line);margin-bottom:0}.receipt-commit:disabled{opacity:.45}
+#receipt_panel input[type=checkbox]{accent-color:var(--ac);width:19px;height:19px;flex:none}
+@media(max-width:360px){.receipt-fields,.receipt-bulk{gap:5px}.receipt-row{padding:9px}.receipt-file-btn{font-size:12px}.receipt-amount input{font-size:17px!important}}
 </style>
 </head>
 <body>
@@ -683,7 +703,7 @@ function searchPage(){
   const options=(list,v)=>list.map(x=>{const [key,label]=Array.isArray(x)?x:[x,x];return `<option value="${esc(key)}" ${key===v?'selected':''}>${esc(label)}</option>`}).join('');
   const fees=[...new Set([...S.inc,...S.exp,...S.xi,...S.loans.map(l=>'ローン・'+l.name),'ローン資金振替'])];
   const count=['from','to','kind','fee','pay'].filter(k=>q[k]).length;
-  return graphBackBar()+listModeNav()+`<div class="card"><h4 class="search-heading">${searchIcon('search')}明細検索</h4><div class="search-keyword-row"><label>キーワード<span class="search-input-wrap">${searchIcon('search')}<input id="sr_q" type="search" enterkeyhint="search" value="${esc(q.q)}" placeholder="店名・備考・金額など"></span></label><button type="button" id="sr_filter" class="search-filter-btn ${count?'has-filters':''}" aria-controls="sr_filters" aria-expanded="${searchFiltersOpen}">${searchIcon('filter')}絞り込み${count?' ('+count+')':''}</button></div><div class="search-grid" id="sr_filters" ${searchFiltersOpen?'':'hidden'}><label>開始日<input id="sr_from" type="date" value="${esc(q.from)}"></label><label>終了日<input id="sr_to" type="date" value="${esc(q.to)}"></label><label>区分<select id="sr_kind">${options([['','すべて'],['inc','収入'],['exp','支出'],['xfer','振替']],q.kind)}</select></label><label>費目<select id="sr_fee">${options([['','すべて'],...fees],q.fee)}</select></label><label class="search-wide">口座・支払方法<select id="sr_pay">${options([['','すべて'],...S.accs,...S.cards.map(c=>['c:'+c.id,c.name+(c.linkedMethod?'（連携支払）':'（カード）')])],q.pay)}</select></label></div><div class="btns"><button id="sr_reset">解除</button><button id="sr_apply" class="pri">${searchIcon('search')}検索</button></div></div><div class="card">${titleIcon('document','検索結果　'+rows.length+'件')}<p class="note">収入 ${yen(inc)} ・ 支出 ${yen(exp)}（振替は支出対象のみ）</p>${rows.slice(0,searchLimit).map(t=>t.autoLoan?autoLoanRow(t,true):`<div class="row" data-e="${esc(t.id)}"><span class="ui-row">${badgeFor(t)}<span><small>${esc(t.d||t.m)} ・ ${esc(t.item)}</small>${esc(t.note||t.item)}<small>${esc(t.type==='xfer'?t.acc+' → '+t.to:accName(t.acc))}</small></span></span><b class="${t.type==='inc'?'pos':t.type==='exp'||t.asExp?'neg':''}">${yen(t.amt)} ›</b></div>`).join('')||'<p class="note">該当する明細はありません。</p>'}${rows.length>searchLimit?'<button class="btn" id="sr_more">さらに表示（100件）</button>':''}</div>`
+  return graphBackBar()+listModeNav()+`<div class="card"><h4 class="search-heading">${searchIcon('search')}明細検索</h4><div class="search-keyword-row"><label>キーワード<span class="search-input-wrap">${searchIcon('search')}<input id="sr_q" type="search" enterkeyhint="search" value="${esc(q.q)}" placeholder="店名・備考・金額など"></span></label><button type="button" id="sr_filter" class="search-filter-btn ${count?'has-filters':''}" aria-controls="sr_filters" aria-expanded="${searchFiltersOpen}">${searchIcon('filter')}絞り込み${count?' ('+count+')':''}</button></div><div class="search-grid" id="sr_filters" ${searchFiltersOpen?'':'hidden'}><label>開始日<input id="sr_from" type="date" value="${esc(q.from)}"></label><label>終了日<input id="sr_to" type="date" value="${esc(q.to)}"></label><label>区分<select id="sr_kind">${options([['','すべて'],['inc','収入'],['exp','支出'],['xfer','振替']],q.kind)}</select></label><label>費目<select id="sr_fee">${options([['','すべて'],...fees],q.fee)}</select></label><label class="search-wide">口座・支払方法<select id="sr_pay">${options([['','すべて'],...S.accs,...S.cards.map(c=>['c:'+c.id,c.name+(c.linkedMethod?'（連携支払）':'（カード）')])],q.pay)}</select></label></div><div class="btns"><button id="sr_reset">解除</button><button id="sr_apply" class="pri">${searchIcon('search')}検索</button></div></div><div class="card">${titleIcon('document','検索結果　'+rows.length+'件')}<p class="note">収入 ${yen(inc)} ・ 支出 ${yen(exp)}（振替は支出対象のみ）</p>${rows.slice(0,searchLimit).map(t=>t.autoLoan?autoLoanRow(t,true):`<div class="row" data-e="${esc(t.id)}"><span class="ui-row">${badgeFor(t)}<span><small>${esc(t.d||t.m)} ・ ${esc(t.item)}</small>${esc(t.note||t.item)}${t.receiptSource?'<span class="auto-loan-tag">レシート</span>':''}<small>${esc(t.type==='xfer'?t.acc+' → '+t.to:accName(t.acc))}</small></span></span><b class="${t.type==='inc'?'pos':t.type==='exp'||t.asExp?'neg':''}">${yen(t.amt)} ›</b></div>`).join('')||'<p class="note">該当する明細はありません。</p>'}${rows.length>searchLimit?'<button class="btn" id="sr_more">さらに表示（100件）</button>':''}</div>`
 }
 function applySearch(){
   const next={};for(const k of ['q','from','to','kind','fee','pay'])next[k]=$('#sr_'+k).value;
@@ -695,7 +715,7 @@ function list(){
   if(listMode==='search'&&!pieFilter)return searchPage();
   if(pieFilter){
     const keys=pieFilter.keys,rows=[...monthTransactions(cur).filter(x=>(x.type==='exp'||x.type==='xfer'&&x.asExp)&&keys.includes(JSON.stringify([x.type,x.item]))),...autoLoanRows(cur).filter(x=>keys.includes(JSON.stringify(['loan',x.item])))].sort((a,b)=>(b.d||b.m).localeCompare(a.d||a.m)),total=rows.reduce((n,x)=>n+Number(x.amt),0);
-    return graphBackBar()+monthNav()+`<div class="card">${titleIcon('document',esc(pieFilter.name)+'の明細')}<p>${rows.length}件　合計 <b>${yen(total)}</b></p>${rows.map(x=>x.autoLoan?autoLoanRow(x,true):`<div class="row" data-e="${esc(x.id)}"><span class="ui-row">${badgeFor(x)}<span><small>${esc(x.d||x.m+'-01')}　${esc(x.item)}</small>${esc(x.note||x.item)}<small>${esc(accName(x.acc))}</small></span></span><b class="neg">${yen(x.amt)} ›</b></div>`).join('')}${!rows.length?'<p class="note">明細はありません。</p>':''}</div>`
+    return graphBackBar()+monthNav()+`<div class="card">${titleIcon('document',esc(pieFilter.name)+'の明細')}<p>${rows.length}件　合計 <b>${yen(total)}</b></p>${rows.map(x=>x.autoLoan?autoLoanRow(x,true):`<div class="row" data-e="${esc(x.id)}"><span class="ui-row">${badgeFor(x)}<span><small>${esc(x.d||x.m+'-01')}　${esc(x.item)}</small>${esc(x.note||x.item)}${x.receiptSource?'<span class="auto-loan-tag">レシート</span>':''}<small>${esc(accName(x.acc))}</small></span></span><b class="neg">${yen(x.amt)} ›</b></div>`).join('')}${!rows.length?'<p class="note">明細はありません。</p>':''}</div>`
   }
 
   const allRows=[...monthTransactions(cur),...autoLoanRows(cur),...loanFundingRows(cur)],t=allRows.filter(x=>!flt||(flt==='inc'?x.type==='inc':x.type==='exp'||x.type==='xfer'&&x.asExp));
@@ -708,7 +728,7 @@ function list(){
     const y=+cur.slice(0,4),m=+cur.slice(5),first=new Date(y,m-1,1).getDay(),n=new Date(y,m,0).getDate();
     h+='<div class="card"><div class="cal">'+['日','月','火','水','木','金','土'].map(w=>`<span>${w}</span>`).join('')+'<span></span>'.repeat(first)+Array.from({length:n},(_,i)=>{const d=cur+'-'+String(i+1).padStart(2,'0'),r=groups.get(d)||[];const spend=allRows.filter(x=>(x.d||x.m+'-01')===d&&(x.type==='exp'||x.type==='xfer'&&x.asExp)).reduce((s,x)=>s+Number(x.amt),0);return `<button data-day="${d}" title="${yen(spend)}" style="${graphOn('heat')&&spend>0?`background:color-mix(in srgb,#d56868 ${Math.min(75,15+spend/500)}%,var(--bg))`:''}" class="${selectedDay===d?'on':''}">${i+1}<small>${r.some(x=>x.type==='inc')?'<i class="income">●</i>':''}${r.some(x=>x.type==='exp'||x.asExp)?'<i class="neg">●</i>':''}${r.some(x=>x.type==='xfer'&&!x.asExp)?'◆':''}</small></button>`}).join('')+'</div><p class="note">青：収入　赤：支出　◆：振替（背景色が濃いほど支出が多い）</p><button class="btn" data-day="">全日表示</button></div>';
   }
-  for(const [d,r] of [...groups].sort((a,b)=>b[0].localeCompare(a[0]))){if(selectedDay&&d!==selectedDay)continue;const [inc,exp]=sums(r),w=new Date(d+'T12:00:00').getDay();h+=`<details class="card daygroup" data-group="${esc(d)}" ${!collapsed.has(d)||selectedDay===d?'open':''}><summary><strong>${esc(d.slice(8))} <small>${'日月火水木金土'[w]}曜</small></strong><span class="income">${yen(inc)}</span><span class="neg">${yen(exp)}</span></summary>`+r.map(x=>x.autoLoan?autoLoanRow(x):`<div class="row" data-e="${esc(x.id)}"><span class="ui-row">${badgeFor(x)}<span><small>${esc(x.item)}</small>${esc(x.note||x.item)}<small>${x.type==='xfer'?esc(x.acc)+' → '+esc(x.to):esc(accName(x.acc))}${x.dueDate?'　引落 '+esc(pdfDate(x.dueDate)):''}</small></span></span><b class="${x.type==='inc'?'income':x.type==='exp'||x.asExp?'neg':''}">${yen(x.amt)}${localIcon('chevron','ui-chevron')}</b></div>`).join('')+'</details>'}
+  for(const [d,r] of [...groups].sort((a,b)=>b[0].localeCompare(a[0]))){if(selectedDay&&d!==selectedDay)continue;const [inc,exp]=sums(r),w=new Date(d+'T12:00:00').getDay();h+=`<details class="card daygroup" data-group="${esc(d)}" ${!collapsed.has(d)||selectedDay===d?'open':''}><summary><strong>${esc(d.slice(8))} <small>${'日月火水木金土'[w]}曜</small></strong><span class="income">${yen(inc)}</span><span class="neg">${yen(exp)}</span></summary>`+r.map(x=>x.autoLoan?autoLoanRow(x):`<div class="row" data-e="${esc(x.id)}"><span class="ui-row">${badgeFor(x)}<span><small>${esc(x.item)}</small>${esc(x.note||x.item)}${x.receiptSource?'<span class="auto-loan-tag">レシート</span>':''}<small>${x.type==='xfer'?esc(x.acc)+' → '+esc(x.to):esc(accName(x.acc))}${x.dueDate?'　引落 '+esc(pdfDate(x.dueDate)):''}</small></span></span><b class="${x.type==='inc'?'income':x.type==='exp'||x.asExp?'neg':''}">${yen(x.amt)}${localIcon('chevron','ui-chevron')}</b></div>`).join('')+'</details>'}
   if(!t.length||selectedDay&&!groups.has(selectedDay))h+='<div class="card note">明細はありません。</div>';if(!t.some(x=>!x.autoLoan)&&S.tx.some(x=>x.m===mf(mi(cur)-1)))h+='<button class="btn" id="cp">前月の内容をコピー</button>';
   if(!flt)h+='<div class="card"><h4>コピー</h4><div class="btns"><button id="cpPrev">前月から当月へ</button><button id="cpNext">当月から次月へ</button></div></div>';
   return h;
@@ -768,15 +788,15 @@ function settings(){
   
   <label class="fl">明細の開始月（残高基準とは別）<input type="month" id="s_start" value="${S.start}"></label>
   <button class="btn" id="s_save">設定を保存</button><button class="btn" id="shift">明細を開始月に合わせてずらす</button><p class="note">いちばん古い明細の月が開始月になるよう、すべての明細の月をまとめて移動します（ローンの開始月は変わりません）。先に開始月を保存してから押してください。</p></div>
-  <div class="card">${titleIcon('download','カード明細の取り込み')}<button class="btn" id="open_pdf">${localIcon('document','ui-button-icon')}カード明細PDFを取り込む</button><button class="btn" id="open_img">${localIcon('download','ui-button-icon')}カード明細画像を取り込む</button><button class="btn" id="open_csv">${localIcon('download','ui-button-icon')}PayPayのCSVを取り込む</button></div>
+  <div class="card">${titleIcon('download','カード明細の取り込み')}<button class="btn" id="open_pdf">${localIcon('document','ui-button-icon')}カード明細PDFを取り込む</button><button class="btn" id="open_img">${localIcon('download','ui-button-icon')}カード明細画像を取り込む</button><button class="btn" id="open_csv">${localIcon('download','ui-button-icon')}PayPayのCSVを取り込む</button><button class="btn" id="open_receipt">${localIcon('document','ui-button-icon')}レシートを取り込む</button></div>
   <div class="card">${titleIcon('save','バックアップ')}<p class="note">データはこの端末のSafariに保存されます。機種変更や履歴削除に備え、定期的に「ファイルに保存」で「ファイル」アプリ等に保管してください。</p>
   <button class="btn" id="bk_save">${localIcon('save','ui-button-icon')}ファイルに保存</button><label class="btn" style="text-align:center">ファイルから読み込む<input type="file" id="bk_file" accept=".json,application/json" hidden></label><p class="note">ファイルを選んだ後に件数を確認し、復元またはマスターのみ追加を選択してください。</p><button class="btn" id="bk_show">現在のバックアップ内容を表示</button><textarea id="bk" placeholder="復元するJSONを貼り付けるか、上のファイル読み込みを使用してください"></textarea><div id="bk_preview" class="note" role="status" style="padding:10px 0;overflow-wrap:anywhere"></div><div class="btns"><button id="bk_copy">コピー</button><button id="bk_load" class="pri">貼り付けて復元</button></div><button class="btn" id="bk_master" style="margin-top:8px">銀行・カード・費目のみ追加</button><p class="note">マスターのみ追加は既存の明細・残高・同名カードの設定を保持します。新規口座の開始残高は0円です。全データの移行には「貼り付けて復元」を使用してください。</p>
   <button class="btn danger" id="clr" style="margin-top:10px">すべての明細・ローンを削除</button><button class="btn danger" id="reset">初期データに戻す</button></div>`;
 }
 let importMonth='';
-function imports(){return `<div class="card"><h3 class="section-with-icon">${localIcon('download','ui-heading-icon')}明細取り込み</h3><label class="fl">比較する支払い月度（任意）<input type="month" id="import_month" value="${esc(importMonth)}"></label><p class="note">未指定の場合は全月を比較します。重複防止のため、指定月以外の一致も除外候補になります。</p><p>前回取り込み：${S.lastImport?esc(new Date(S.lastImport).toLocaleString('ja-JP')):'記録なし'}</p><button class="btn" id="open_pdf">${localIcon('document','ui-button-icon')}カード明細PDFを取り込む</button><button class="btn" id="open_img">${localIcon('download','ui-button-icon')}カード明細画像を取り込む</button><button class="btn" id="open_csv">${localIcon('download','ui-button-icon')}PayPayのCSVを取り込む</button></div>`}
+function imports(){return `<div class="card"><h3 class="section-with-icon">${localIcon('download','ui-heading-icon')}明細取り込み</h3><label class="fl">比較する支払い月度（任意）<input type="month" id="import_month" value="${esc(importMonth)}"></label><p class="note">未指定の場合は全月を比較します。重複防止のため、指定月以外の一致も除外候補になります。</p><p>前回取り込み：${S.lastImport?esc(new Date(S.lastImport).toLocaleString('ja-JP')):'記録なし'}</p><button class="btn" id="open_pdf">${localIcon('document','ui-button-icon')}カード明細PDFを取り込む</button><button class="btn" id="open_img">${localIcon('download','ui-button-icon')}カード明細画像を取り込む</button><button class="btn" id="open_csv">${localIcon('download','ui-button-icon')}PayPayのCSVを取り込む</button><button class="btn" id="open_receipt">${localIcon('document','ui-button-icon')}レシートを取り込む</button></div>`}
 function payMonth(t){const c=S.cards.find(c=>'c:'+c.id===t.acc);return t.dueDate?t.dueDate.slice(0,7):c?mf(mi(t.m)+Number(c.delay||0)):t.m}
-function matches(acc,date,amount,month){return S.tx.filter(t=>t.type==='exp'&&t.acc===acc&&t.d===date&&Number(t.amt)===Number(amount)&&(!month||payMonth(t)===month))}
+function matches(acc,date,amount,month){return S.tx.filter(t=>t.type==='exp'&&(t.acc===acc||t.receiptSource===true)&&t.d===date&&Number(t.amt)===Number(amount)&&(!month||payMonth(t)===month))}
 function rowDestination(el,base){return el.closest('.pdf_row').querySelector('[data-row-dest]')?.value||base}
 function comparison(el,acc,date,amount,month,shop){
  const parent=el.closest('.pdf_row');let box=parent.querySelector('.compare');
@@ -793,7 +813,7 @@ function comparison(el,acc,date,amount,month,shop){
   const check=parent.querySelector('input[type=checkbox]');if(check){const label=check.closest('label');label.replaceChildren(check,document.createTextNode(' 取り込み対象'));}
  }
  acc=rowDestination(el,acc);const rows=matches(acc,date,amount,month||importMonth);const all=matches(acc,date,amount);rows.push(...all.filter(t=>!rows.includes(t)));
- box.innerHTML='<div><small>既存登録</small>'+ (rows.length?rows.map(t=>`<div>${esc(t.d)}<br><b>${yen(t.amt)}</b><br>${esc(t.note||t.item)}<br>支払月：${esc(payMonth(t))}</div>`).join(''):'該当なし')+`</div><div><small>取り込み候補</small>${esc(date)}<br><b>${yen(amount||0)}</b><br>${esc(shop)}</div>`;
+ box.innerHTML='<div><small>既存登録</small>'+ (rows.length?rows.map(t=>`<div>${esc(t.d)}<br><b>${yen(t.amt)}</b><br>${esc(t.note||t.item)}<br>登録先：${esc(accName(t.acc))}<br>支払月：${esc(payMonth(t))}</div>`).join(''):'該当なし')+`</div><div><small>取り込み候補</small>${esc(date)}<br><b>${yen(amount||0)}</b><br>${esc(shop)}</div>`;
  let destNote=parent.querySelector('.row-destination-note');if(!destNote){destNote=document.createElement('small');destNote.className='row-destination-note';parent.querySelector('.compare-head').after(destNote);}const cardName=S.cards.find(c=>'c:'+c.id===acc)?.name;destNote.textContent='登録先：'+(cardName||(S.accs.includes(acc)?acc:acc==='__skip__'?'取り込まない':'未設定'));
  parent.querySelector('.compare-status').textContent=rows.length?'重複候補':'新規候補';return rows.length>0;
 }
@@ -803,7 +823,7 @@ navIcons.life='<path d="M3 19h18M5 15l5-5 4 3 6-8M15 5h5v5"/>';
 const uiIcon=k=>`<svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${navIcons[k]}</svg>`;
 let importResume=null, importSnapshot=null, importScroll=0;
 function importVersion(){return {data:S,rev:stateRevision}}
-function syncImportWorkspace(){const w=$('#import_workspace');w.hidden=view!=='imports'||!w.firstElementChild;const menu=$('#open_pdf')?.closest('.card');if(menu&&w.firstElementChild){menu.querySelectorAll('#open_pdf,#open_img,#open_csv').forEach(b=>b.hidden=true);if(!menu.querySelector('.import-pending')){const n=document.createElement('p');n.className='note import-pending';n.textContent='取り込み作業を保持しています。別画面へ移動しても再開できます。';menu.append(n)}}if(!w.hidden&&importResume&&(importSnapshot?.data!==S||importSnapshot?.rev!==stateRevision)){importResume();importSnapshot=importVersion()}}
+function syncImportWorkspace(){const w=$('#import_workspace');w.hidden=view!=='imports'||!w.firstElementChild;const menu=$('#open_pdf')?.closest('.card');if(menu&&w.firstElementChild){menu.querySelectorAll('#open_pdf,#open_img,#open_csv,#open_receipt').forEach(b=>b.hidden=true);if(!menu.querySelector('.import-pending')){const n=document.createElement('p');n.className='note import-pending';n.textContent='取り込み作業を保持しています。別画面へ移動しても再開できます。';menu.append(n)}}if(!w.hidden&&importResume&&(importSnapshot?.data!==S||importSnapshot?.rev!==stateRevision)){importResume();importSnapshot=importVersion()}}
 function startImportWorkspace(){const w=$('#import_workspace');if(w.firstElementChild) return null;importResume=null;importSnapshot=importVersion();return w}
 function closeImport(){statementRead?.abort();statementRead=null;imageImportCleanup?.();imageImportCleanup=null;++pdfReadToken;++csvGeneration;importResume=null;$('#import_workspace').replaceChildren();$('#import_workspace').hidden=true;importScroll=0;render()}
 function cancelImport(){if(confirm('取り込み途中の内容を破棄しますか？'))closeImport()}
@@ -1372,7 +1392,7 @@ function renderPdfPreview(out,info){
   };
 }
 function monthClone(x,m){
-  const {dueDate,pdfKey,imageKey,csvKey,importTime,...base}=x;
+  const {dueDate,pdfKey,imageKey,csvKey,importTime,receiptKey,receiptSource,receiptShop,...base}=x;
   return {...base,id:uid(),m,d:m+'-'+String(Math.min(+(x.d||'0000-00-01').slice(8),new Date(+m.slice(0,4),+m.slice(5),0).getDate())).padStart(2,'0')};
 }
 
@@ -1542,6 +1562,281 @@ function renderImagePreview(out,info,lib,imageUrl){
     closeImport();window.scrollTo(0,0);toast(entries.length+'件を登録しました');
   };
   refresh();
+}
+
+/* ---------- レシート取り込み：写真は端末内だけで処理 ---------- */
+const receiptNorm=v=>String(v??'').normalize('NFKC').replace(/\u00a5/g,'¥');
+const receiptShopKey=v=>receiptNorm(v).toLowerCase().replace(/[\s・･.。]/g,'');
+function receiptAmount(v){
+  const s=receiptNorm(v).trim().replace(/^\s*[¥￥]\s*/,'').replace(/\s*円$/,'').replace(/\s*,\s*/g,',');
+  if(!/^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(s))return null;
+  const n=Number(s.replaceAll(',',''));return Number.isSafeInteger(n)&&n>0&&n<=100000000?n:null
+}
+function receiptMoneyTokens(s){
+  // Require standalone integer-like groups. Exclude rates, decimals, times and quantity notation.
+  const out=[];const re=/(?:[¥￥]\s*)?\d{1,3}(?:\s*,\s*\d{3})+(?:\s*円)?|(?:[¥￥]\s*)?\d+(?:\s*円)?/g;
+  for(const m of s.matchAll(re)){
+    const a=m.index,b=a+m[0].length,pre=s.slice(0,a),post=s.slice(b);
+    if(/[\d.,:：\-−％%]$/.test(pre)||/^[.\d,]/.test(post)||/^\s*[%％:：個点品年月日]/.test(post))continue;
+    const n=receiptAmount(m[0]);if(n!==null)out.push({n,raw:m[0],index:a})
+  }return out
+}
+function receiptDateFromText(text){
+  const lines=receiptNorm(text).split(/\r?\n/);
+  const choices=[];
+  for(const line of lines){
+    if(/有効期限|利用期限|賞味期限|消費期限|ポイント期限|次回|予約日/.test(line))continue;
+    const s=line.replace(/\s+/g,'');
+    for(const m of s.matchAll(/(?:(20\d{2})|令和(元|\d{1,2})|平成(元|\d{1,2})|R(\d{1,2}))[年/.\-](\d{1,2})[月/.\-](\d{1,2})日?/gi)){
+      const y=m[1]?+m[1]:m[2]?2018+(m[2]==='元'?1:+m[2]):m[3]?1988+(m[3]==='元'?1:+m[3]):2018+ +m[4];
+      const d=String(y).padStart(4,'0')+'-'+m[5].padStart(2,'0')+'-'+m[6].padStart(2,'0');
+      if(isLoanDate(d)&&!choices.includes(d))choices.push(d)
+    }
+  }
+  return choices.length===1?choices[0]:''
+}
+function parseReceiptText(raw){
+  const lines=receiptNorm(raw).split(/\r?\n/).map(x=>x.trim()).filter(Boolean).slice(0,500);
+  const candidates=[];
+  // Explicit total labels only. Never fall back to the largest printed number.
+  const exclusion=/小計|税抜|税別|外税|内税|消費税|税額|税率|対象|点数|数量|品数|お預|預り|預かり|釣り|つり|お釣|ポイント|値引|割引|クーポン|残高|累計|現金受取|現金預/;
+  const labelRe=/(?:お買[上い]げ?合計金額|お買[上い]げ?合計|税込み?合計金額|税込み?合計|総合計|合計金額|合計額|お支払[い]?金額|ご請求金額|請求金額|請求額|領収金額|お買上[げ]?金額|支払[い]?合計|支払[い]?金額|現計|合計)/;
+  for(let i=0;i<lines.length;i++){
+    const line=lines[i],compact=line.replace(/[\s　]/g,'');
+    if(exclusion.test(compact))continue;
+    // Build an index-preserving compact form for Japanese label OCR with inter-character spaces.
+    const m=compact.match(labelRe);if(!m)continue;
+    // Ignore other words such as a total quantity even when OCR split them.
+    if(/合計(?:点|個|品|数量)/.test(compact))continue;
+    const strong=/税込|総合計|支払|請求|領収|お買上|お買い上/.test(m[0]);
+    const end=m.index+m[0].length;
+    // Recover original whitespace after the label, so e.g. "1,200 300" never merges into one number.
+    let rawEnd=0,seen=0;while(rawEnd<line.length&&seen<end){if(!/\s/.test(line[rawEnd]))seen++;rawEnd++}
+    let tail=line.slice(rawEnd).trim().replace(/^\(\s*税込み?\s*\)/,'').replace(/^税込み?/,'').replace(/^\s*[:：=]/,'');
+    let tokens=receiptMoneyTokens(tail);
+    if(tokens.length===0&&!/\d/.test(tail)&&i+1<lines.length){
+      const next=lines[i+1].replace(/\s*,\s*/g,',').trim();
+      const amount=receiptAmount(next);
+      if(amount!==null)tokens=[{n:amount,raw:next}];
+    }
+    // Multiple amounts on the same label are ambiguous; show candidates but don't guess.
+    for(const t of tokens)candidates.push({amount:t.n,label:m[0],line:line.slice(0,160),strong,ambiguous:tokens.length!==1});
+  }
+  const unique=[...new Set(candidates.map(x=>x.amount))];
+  const amount=unique.length===1&&!candidates.some(x=>x.ambiguous)?unique[0]:null;
+  // Shop is a suggestion, not proof; exclude receipt headings, contact and address strings.
+  const top=lines.slice(0,12);
+  const shop=top.find(l=>{
+    const n=l.replace(/\s/g,'');return n.length>=2&&n.length<=64&&/[ぁ-んァ-ヶ一-龠a-z]/i.test(n)&&
+      !/^(?:領収書|領収証|レシート|お買上票|お客様控え|ご利用明細|取引明細|請求書|納品書|明細書|ありがとうございます|毎度|お会計|RECEIPT)$/i.test(n)&&
+      !/電話|TEL|FAX|住所|〒|登録番号|適格請求|インボイス|https?:|www\.|税|合計|小計|日時|日付|レジ|担当|取引番号|店番号|伝票|カード番号|有効期限|お客様|営業時|お買上|お買い上|[0-9]{4}[年/.-]|[0-9]{2}:[0-9]{2}|^[0-9]|[¥￥]|円$/.test(n)
+  })||'';
+  const paymentLines=lines.filter(l=>/現金|クレジット|カード|PayPay|ペイペイ|Suica|PASMO|iD\b|QUICPay|楽天ペイ|メルペイ|電子マネー|交通系|デビット|コード決済|キャッシュレス|WAON|nanaco|d払い/i.test(l)&&!/カード番号|会員番号|残高|利用可能|ポイント|お釣|つり/.test(l));
+  return {date:receiptDateFromText(lines.join('\n')),shop,amount,candidates,payment:paymentLines.slice(0,5).join(' ／ ')};
+}
+function receiptDestinations(){return [...S.accs.filter(a=>a!==S.ext).map(a=>[a,a]),...S.cards.map(c=>['c:'+c.id,c.name+'（'+(c.linkedMethod?'連携支払':'カード')+'）'])]}
+function receiptSuggestion(p){
+  const dest=receiptDestinations(),valid=new Set(dest.map(x=>x[0])),key=receiptShopKey(p.shop);
+  const history=key?S.tx.filter(t=>t.type==='exp'&&receiptShopKey(t.receiptShop||t.note)===key).sort((a,b)=>String(b.d||b.m).localeCompare(String(a.d||a.m))):[];
+  const prior=history[0],pay=receiptShopKey(p.payment);
+  const candidates=dest.filter(([k,l])=>{const name=k.startsWith('c:')?S.cards.find(c=>'c:'+c.id===k)?.name:k;const n=receiptShopKey(name);return n&&n.length>=2&&pay.includes(n)});
+  let acc=candidates.length===1?candidates[0][0]:'';
+  // A generic "credit card" is not enough to identify which card. Previous choices remain suggestions only.
+  if(!acc&&prior&&valid.has(prior.acc))acc=prior.acc;
+  return {acc,fee:prior&&S.exp.includes(prior.item)?prior.item:'',history:!!prior}
+}
+function receiptExisting(r){
+  if(r.key&&S.tx.some(t=>t.receiptKey===r.key))return {exact:true,rows:[]};
+  const n=receiptAmount(r.amount),rows=n===null||!isLoanDate(r.date)?[]:S.tx.filter(t=>t.type==='exp'&&t.d===r.date&&Number(t.amt)===n);
+  return {exact:false,rows}
+}
+function receiptBatchReview(rows){
+  const keys=new Set(),seen=new Map(),out=[];
+  for(const r of rows){
+    const ex=receiptExisting(r);
+    const duplicateFile=!!r.key&&keys.has(r.key);if(r.key)keys.add(r.key);
+    const n=receiptAmount(r.amount),sig=isLoanDate(r.date)&&n!==null?r.date+'|'+n:'';
+    const sameBatch=sig&&seen.has(sig)?seen.get(sig):null;
+    if(sig&&!duplicateFile)seen.set(sig,r);
+    const exact=ex.exact||duplicateFile,possible=!exact&&(ex.rows.length>0||!!sameBatch);
+    const valid=!r.busy&&!!r.shop.trim()&&isLoanDate(r.date)&&n!==null&&receiptDestinations().some(x=>x[0]===r.acc)&&!!r.fee.trim()&&r.fee.trim().length<=64;
+    out.push({r,n,exact,possible,valid,existing:ex.rows,sameBatch,duplicateFile})
+  }return out
+}
+function receiptEntries(review){
+  return review.filter(x=>x.r.checked&&!x.exact&&x.valid&&(!x.possible||x.r.allowDup)).map(({r,n})=>({id:uid(),m:r.date.slice(0,7),d:r.date,type:'exp',item:r.fee.trim(),amt:n,acc:r.acc,note:r.shop.trim(),receiptSource:true,receiptShop:r.shop.trim(),...(r.key?{receiptKey:r.key}:{})}))
+}
+let receiptEnginePromise=null;
+function receiptEngine(){
+  if(window.Tesseract)return Promise.resolve(window.Tesseract);
+  if(!receiptEnginePromise)receiptEnginePromise=new Promise((ok,no)=>{
+    const script=document.createElement('script');script.src=new URL('./ocr/tesseract.min.js',location.href).href;
+    script.onload=()=>window.Tesseract?ok(window.Tesseract):no(Error('OCRを起動できませんでした。'));
+    script.onerror=()=>{script.remove();no(Error('OCRファイルが見つかりません。既存の ocr フォルダが index.html と同じ階層にあることを確認してください。'))};
+    document.head.append(script);
+  }).catch(e=>{receiptEnginePromise=null;throw e});
+  return receiptEnginePromise
+}
+async function receiptFingerprint(file){
+  try{if(globalThis.crypto?.subtle)return 'receipt:'+Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}return ''
+}
+async function receiptCanvas(file,angle,signal){
+  const url=URL.createObjectURL(file),img=new Image();
+  try {
+    await importStep(()=>new Promise((ok,no)=>{img.onload=ok;img.onerror=()=>no(Error('画像を開けませんでした。JPEG・PNG・WebPを選んでください。'));img.src=url}),signal,20000,'画像の読み込みがタイムアウトしました。');
+    if(signal.aborted)throw new DOMException('Cancelled','AbortError');
+    if(!img.naturalWidth||!img.naturalHeight)throw Error('画像サイズを取得できませんでした。');
+    const scale=Math.min(1,1800/img.naturalWidth,3800/img.naturalHeight,Math.sqrt(4500000/(img.naturalWidth*img.naturalHeight)));
+    const w=Math.max(1,Math.round(img.naturalWidth*scale)),h=Math.max(1,Math.round(img.naturalHeight*scale)),rad=angle*Math.PI/180;
+    const c=document.createElement('canvas');c.width=Math.ceil(Math.abs(w*Math.cos(rad))+Math.abs(h*Math.sin(rad)));c.height=Math.ceil(Math.abs(w*Math.sin(rad))+Math.abs(h*Math.cos(rad)));
+    const ctx=c.getContext('2d',{willReadFrequently:true});if(!ctx)throw Error('画像処理機能を利用できません。');
+    ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.translate(c.width/2,c.height/2);ctx.rotate(rad);ctx.drawImage(img,-w/2,-h/2,w,h);
+    // Increase contrast without binarizing faint printing.
+    const pixels=ctx.getImageData(0,0,c.width,c.height),p=pixels.data;
+    for(let i=0;i<p.length;i+=4){let v=(p[i]*.299+p[i+1]*.587+p[i+2]*.114-128)*1.19+128;v=Math.max(0,Math.min(255,v));p[i]=p[i+1]=p[i+2]=v;}
+    ctx.putImageData(pixels,0,0);return c
+  }finally{URL.revokeObjectURL(url)}
+}
+async function receiptWorker(signal,status){
+  const tess=await importStep(receiptEngine,signal,25000,'OCRの起動がタイムアウトしました。通信環境を確認してください。');
+  if(signal.aborted)throw new DOMException('Cancelled','AbortError');
+  const assets=new URL('./ocr/',location.href);
+  let accepted=false,abandoned=false;
+  const task=tess.createWorker(['jpn','eng'],1,{workerPath:new URL('worker.min.js',assets).href,workerBlobURL:false,corePath:new URL('tesseract-core-lstm.wasm.js',assets).href,langPath:new URL('lang',assets).href,cacheMethod:'none',logger:m=>{if(!signal.aborted&&m.status==='recognizing text')status('文字を読み取っています… '+Math.round((m.progress||0)*100)+'%')},errorHandler:()=>{}});
+  task.then(w=>{if(!accepted&&(abandoned||signal.aborted))void w.terminate().catch(()=>{})},()=>{});
+  try{const w=await importStep(()=>task,signal,120000,'OCRの準備に時間がかかりすぎました。');accepted=true;return w}catch(e){abandoned=true;throw e}
+}
+function armReceiptImport(){
+  if($('#import_workspace').firstElementChild)return;
+  const sheet=startImportWorkspace();if(!sheet)return;
+  sheet.innerHTML=`<section id="receipt_panel"><h3 class="section-with-icon">${localIcon('document','ui-heading-icon')}レシート取り込み</h3>
+  <p class="note">レシート1枚を1件の支出として登録します。税込合計・利用日・店舗名を読み取り、登録前に必ず原本と照合してください。画像は端末内で処理し、家計簿には保存しません。</p>
+  <div class="receipt-upload"><label class="btn receipt-file-btn">${localIcon('document','ui-button-icon')}写真を撮る<input id="receipt_camera" type="file" accept="image/*" capture="environment" hidden></label><label class="btn receipt-file-btn">${localIcon('download','ui-button-icon')}画像を選ぶ（複数可）<input id="receipt_files" type="file" accept="image/*,.jpg,.jpeg,.png,.webp,.heic,.heif" multiple hidden></label></div>
+  <p class="note">最大10枚・1枚15MB。HEICは端末が画像を開ける場合のみ対応。読み取りに失敗しても手入力できます。</p>
+  <button type="button" class="btn" id="receipt_manual">＋ 手入力・OCRテキストから追加</button><p id="receipt_status" role="status" aria-live="polite" class="note"></p>
+  <div id="receipt_bulk" hidden><div class="receipt-bulk"><label class="fl">支払方法の一括設定<select id="receipt_all_acc"></select></label><label class="fl">費目の一括設定<select id="receipt_all_fee"></select></label></div></div>
+  <div id="receipt_rows"></div><div id="receipt_confirm_area" hidden><p id="receipt_review" class="note" role="status"></p><label class="fl c import_required import_check"><input type="checkbox" id="receipt_confirm">日付・税込合計・支払方法・費目を原本と照合しました${importBadge}</label><button type="button" class="btn receipt-commit" id="receipt_commit" disabled>${localIcon('save','ui-button-icon')}選択した明細を登録</button></div>
+  <button class="btn" type="button" id="receipt_exit">閉じる</button></section>`;
+  if(view==='settings'){view='imports';render()}else syncImportWorkspace();
+  sheet.scrollIntoView?.({block:'start'});
+  const rows=[],out=$('#receipt_rows'),status=$('#receipt_status'),confirmBox=$('#receipt_confirm'),commit=$('#receipt_commit');
+  let controller=null,worker=null,closed=false,running=false,serial=0,workerStatus='';
+  const el=(r,k)=>out.querySelector('[data-receipt-id="'+r.id+'"] [data-r="'+k+'"]');
+  const opt=(arr,sel,placeholder)=>'<option value="">'+esc(placeholder)+'</option>'+arr.map(([v,l])=>'<option value="'+esc(v)+'" '+(v===sel?'selected':'')+'>'+esc(l)+'</option>').join('');
+  const feeOptions=r=>opt([...new Set([...S.exp,r?.fee].filter(Boolean))].map(v=>[v,v]),r?.fee||'','費目を選択');
+  const opts=r=>opt(receiptDestinations(),r?.acc||'','支払方法を選択');
+  function updateBulk(){const a=$('#receipt_all_acc'),f=$('#receipt_all_fee'),av=a.value,fv=f.value;a.innerHTML=opt(receiptDestinations(),av,'一括変更しない');f.innerHTML=opt(S.exp.map(x=>[x,x]),fv,'一括変更しない')}
+  function rowHTML(r){
+    const cand=[...new Map((r.parsed?.candidates||[]).map(x=>[x.amount,x])).values()];
+    const disabled=r.busy?' disabled':'';
+    return `<section class="card receipt-row" data-receipt-id="${r.id}"><div class="receipt-head"><span class="receipt-number">レシート ${r.id}</span><button type="button" data-r="remove" ${disabled} aria-label="レシートを削除">削除</button></div>
+    ${r.url?`<details class="receipt-photo"><summary>原本の写真を表示</summary><img src="${esc(r.url)}" alt="レシート原本" ></details>`:''}
+    <p data-r="status" role="status" class="note">${esc(r.status||'')}</p>
+    ${r.file?`<div class="receipt-rotate"><label class="fl">読み取り時の回転角<select data-r="angle" ${disabled}>${[0,90,180,270,-6,-3,3,6,84,87,93,96,174,177,183,186,264,267,273,276].map(a=>`<option value="${a}" ${r.angle===a?'selected':''}>${a}°</option>`).join('')}</select></label><button type="button" class="btn" data-r="retry" ${disabled}>回転・再読み取り</button></div>`:''}
+    <div class="receipt-fields"><label class="fl">利用日<input type="date" data-r="date" value="${esc(r.date)}" ${disabled}></label><label class="fl receipt-amount">税込合計（円）<input type="text" inputmode="numeric" data-money data-r="amount" value="${esc(r.amount)}" placeholder="金額を確認" ${disabled}></label>
+    <label class="fl receipt-wide">店舗名・備考<input type="text" data-r="shop" value="${esc(r.shop)}" ${disabled}></label>
+    <label class="fl receipt-wide">支払方法・口座<select data-r="acc" ${disabled}>${opts(r)}</select></label>
+    <label class="fl receipt-wide">費目<select data-r="fee" ${disabled}>${feeOptions(r)}</select></label>
+    <label class="fl receipt-wide">新しい費目（任意）<input type="text" data-r="newFee" maxlength="64" value="" placeholder="必要な場合だけ入力" ${disabled}></label></div>
+    ${cand.length?`<details class="receipt-candidates" ${r.parsed.amount===null?'open':''}><summary>読み取った合計候補（${cand.length}種類）</summary>${cand.map(x=>`<button type="button" class="btn" data-r="candidate" data-amount="${x.amount}" ${disabled}>${esc(x.label)}：${yen(x.amount)}</button>`).join('')}</details>`:''}
+    ${r.parsed?.payment?`<p class="note">支払方法の読み取り：${esc(r.parsed.payment)}</p>`:''}
+    <details class="receipt-ocr"><summary>認識した文字を確認・修正</summary><textarea data-r="raw" rows="5" placeholder="OCR結果、またはレシートの文字を貼り付け" ${disabled}>${esc(r.raw)}</textarea><button type="button" class="btn" data-r="readtext" ${disabled}>文字から再判定</button></details>
+    <div data-r="compare" class="receipt-comparison"></div><label class="fl c"><input type="checkbox" data-r="allowDup" ${r.allowDup?'checked':''}>同じ日・金額ですが別の取引です</label>
+    <label class="fl c receipt-check"><input type="checkbox" data-r="checked" ${r.checked?'checked':''} ${disabled}>登録対象</label></section>`
+  }
+  function draw(r){const old=out.querySelector('[data-receipt-id="'+r.id+'"]');if(old)old.outerHTML=rowHTML(r);else out.insertAdjacentHTML('beforeend',rowHTML(r))}
+  function refresh(reset=false){
+    if(closed)return;if(reset)confirmBox.checked=false;
+    $('#receipt_bulk').hidden=!rows.length;$('#receipt_confirm_area').hidden=!rows.length;
+    const review=receiptBatchReview(rows);let count=0,sum=0,errors=0;
+    for(const x of review){
+      const r=x.r,box=el(r,'compare'),check=el(r,'checked'),allow=el(r,'allowDup');if(!box||!check||!allow)continue;
+      const sig=x.exact?'exact':x.possible?JSON.stringify([r.date,x.n,x.existing.map(t=>t.id),x.sameBatch?.id]):'';
+      if(sig!==r.dupSig){r.dupSig=sig;r.allowDup=false;if(sig)r.checked=false;confirmBox.checked=false}
+      if(x.exact||r.busy)r.checked=false;
+      check.checked=r.checked;check.disabled=r.busy||x.exact;
+      allow.checked=r.allowDup;allow.disabled=r.busy||!x.possible;allow.closest('label').hidden=!x.possible;
+      const prev=x.existing.slice(0,5).map(t=>`<div>${esc(t.d)} <b>${yen(t.amt)}</b><br>${esc(t.note||t.item)}<br>${esc(accName(t.acc))}</div>`).join('')+(x.existing.length>5?'<small>ほか '+(x.existing.length-5)+'件</small>':'');
+      box.innerHTML=x.exact?`<p class="receipt-warning">登録済みの写真、または同じ写真が選ばれています（登録不可）。</p>`:x.possible?`<div class="compare"><div><small>既存登録・同時候補</small>${prev}${x.sameBatch?`<div>レシート ${x.sameBatch.id}：同じ日・金額</div>`:''}</div><div><small>今回の候補</small>${esc(r.date)}<br><b>${yen(x.n)}</b><br>${esc(r.shop)}<br>${esc(accName(r.acc))}</div></div><p class="receipt-warning">重複候補：別取引の場合だけ確認して登録してください。</p>`:'<p class="receipt-new">'+(x.valid?'新規候補':'入力内容を確認してください')+'</p>';
+      if(r.checked){if(!x.valid||x.exact||x.possible&&!r.allowDup)errors++;else{count++;sum+=x.n}}
+    }
+    $('#receipt_review').textContent='登録予定：'+count+'件 ／ '+yen(sum)+(errors?' ・ '+errors+'件の入力・重複確認が必要です':'')+(running?' ・ 読み取り中':'');
+    commit.disabled=running||!count||errors>0||!confirmBox.checked;
+  }
+  function parseInto(r,raw){r.raw=raw;r.parsed=parseReceiptText(raw);const p=r.parsed,s=receiptSuggestion(p);
+    r.date=p.date;r.shop=p.shop;r.amount=p.amount===null?'':moneyText(p.amount);r.acc=s.acc||'';r.fee=s.fee||'';r.allowDup=false;r.dupSig='';r.checked=true;
+    r.status=(p.amount===null?'税込合計を特定できません。候補から選ぶか原本を見て入力してください。':'読み取り候補を取得しました。原本と照合してください。')+(s.history?' 過去の登録を参考に支払方法・費目を提案しました。':'');
+  }
+  function add(file=null){
+    const r={id:++serial,file,url:file?URL.createObjectURL(file):'',angle:0,key:'',raw:'',parsed:null,date:'',shop:'',amount:'',acc:'',fee:'',busy:false,checked:!file,allowDup:false,dupSig:'',status:file?'読み取り待ち':'原本を見ながら入力してください。'};rows.push(r);draw(r);refresh(true);return r
+  }
+  const stat=s=>{workerStatus=s;status.textContent=s};
+  async function process(queue){
+    if(running||closed)return;running=true;controller=new AbortController();const signal=controller.signal;
+    for(const r of queue){r.busy=true;r.checked=false;draw(r)}refresh(true);
+    const stop=()=>{if(worker){const w=worker;worker=null;void w.terminate().catch(()=>{})}};
+    signal.addEventListener('abort',stop,{once:true});
+    try{
+      for(const r of queue){
+        if(signal.aborted||closed)return;
+        try{
+          stat('レシート '+r.id+'：画像を準備しています…');
+          if(!r.key)r.key=await importStep(()=>receiptFingerprint(r.file),signal,25000,'画像の取得がタイムアウトしました。端末に保存した写真を選び直してください。');
+          const canvas=await receiptCanvas(r.file,r.angle,signal);
+          try{
+            if(!worker){stat('日本語OCRを準備しています…');worker=await receiptWorker(signal,stat)}
+            if(signal.aborted){stop();return}
+            await importStep(()=>worker.setParameters({tessedit_pageseg_mode:'6',preserve_interword_spaces:'1'}),signal,15000,'OCRの設定がタイムアウトしました。');
+            const result=await importStep(()=>worker.recognize(canvas,{},{text:true}),signal,120000,'レシート読み取りが時間内に終わりませんでした。');
+            if(signal.aborted||closed)return;parseInto(r,result?.data?.text||'');
+          }finally{canvas.width=canvas.height=1}
+        }catch(e){if(signal.aborted||closed)return;stop();r.status=(e?.message||'読み取れませんでした。')+' 手入力または回転・再読み取りができます。';r.checked=true}
+        finally{if(!closed){r.busy=false;draw(r);refresh(true)}}
+      }
+      stat('読み取り処理が完了しました。内容を確認してください。');
+    }finally{signal.removeEventListener('abort',stop);stop();running=false;controller=null;if(!closed){for(const r of queue)if(r.busy){r.busy=false;draw(r)}refresh(true)}}
+  }
+  function selectFiles(input){
+    const files=[...input.files];input.value='';if(running){stat('読み取り中です。完了してから画像を追加してください。');return}
+    const picked=[];let rejected=0;for(const f of files){if(rows.length>=10||!f.size||f.size>15*1024*1024||!(f.type.startsWith('image/')||/\.(jpe?g|png|webp|heic|heif)$/i.test(f.name))){rejected++;continue}picked.push(add(f))}
+    if(rejected)stat(rejected+'枚をスキップしました（画像形式・15MB・最大10枚を確認してください）。');
+    if(picked.length)void process(picked)
+  }
+  $('#receipt_camera').onchange=e=>selectFiles(e.target);$('#receipt_files').onchange=e=>selectFiles(e.target);
+  $('#receipt_manual').onclick=()=>{if(rows.length>=10){toast('最大10件までです');return}add()};
+  $('#receipt_exit').onclick=cancelImport;
+  $('#receipt_all_acc').onchange=e=>{const v=e.target.value;if(v){for(const r of rows){if(r.busy)continue;r.acc=v;el(r,'acc').value=v}refresh(true)}};
+  $('#receipt_all_fee').onchange=e=>{const v=e.target.value;if(v){for(const r of rows){if(r.busy)continue;r.fee=v;el(r,'fee').value=v;el(r,'newFee').value=''}refresh(true)}};
+  confirmBox.onchange=()=>refresh();
+  out.addEventListener('input',e=>{
+    const key=e.target.dataset.r,r=rows.find(x=>x.id===+e.target.closest('[data-receipt-id]')?.dataset.receiptId);if(!r||r.busy)return;
+    if(['date','amount','shop','acc','fee','raw'].includes(key))r[key]=e.target.value;
+    else if(key==='newFee'){r.fee=e.target.value.trim()||el(r,'fee').value}
+    else if(key==='checked'||key==='allowDup')r[key]=e.target.checked;
+    else if(key==='angle'){r.angle=Number(e.target.value);return}
+    else return;
+    if(key==='fee')el(r,'newFee').value='';
+    if(key!=='raw')refresh(true);
+  });
+  out.addEventListener('click',e=>{
+    const b=e.target.closest('button[data-r]');if(!b)return;const r=rows.find(x=>x.id===+b.closest('[data-receipt-id]')?.dataset.receiptId);if(!r||r.busy)return;
+    const k=b.dataset.r;
+    if(k==='remove'){if(r.url)URL.revokeObjectURL(r.url);rows.splice(rows.indexOf(r),1);b.closest('[data-receipt-id]').remove();refresh(true)}
+    else if(k==='retry'){if(running){toast('他の画像の読み取りが終わってから再読み取りしてください');return}if(confirm('このレシートの入力を読み取り結果で置き換えますか？'))void process([r])}
+    else if(k==='candidate'){r.amount=moneyText(+b.dataset.amount);el(r,'amount').value=r.amount;refresh(true)}
+    else if(k==='readtext'){if(confirm('修正した文字から日付・店舗・合計・支払方法・費目候補を再判定しますか？')){parseInto(r,el(r,'raw').value);draw(r);refresh(true)}}
+  });
+  importResume=()=>{updateBulk();for(const r of rows){const a=el(r,'acc'),f=el(r,'fee');if(!a||!f)continue;if(!receiptDestinations().some(x=>x[0]===r.acc))r.acc='';a.innerHTML=opts(r);f.innerHTML=feeOptions(r)}refresh(true)};
+  commit.onclick=()=>{
+    refresh();if(commit.disabled)return;
+    const review=receiptBatchReview(rows),entries=receiptEntries(review);
+    if(!entries.length||entries.length!==review.filter(x=>x.r.checked).length){refresh(true);return}
+    const next={...S,lastImport:new Date().toISOString(),exp:[...new Set([...S.exp,...entries.map(t=>t.item)])],tx:[...S.tx,...entries]};
+    try{localStorage.setItem(KEY,JSON.stringify(next))}catch(e){stat('保存できませんでした。既存の明細は変更していません。');return}
+    S=next;cur=entries.reduce((m,t)=>t.m>m?t.m:m,entries[0].m);view='list';listMode='days';graphReturn=null;pieFilter=null;accountFilter=null;flt=null;selectedDay='';closeImport();window.scrollTo(0,0);toast(entries.length+'件のレシートを登録しました');
+  };
+  imageImportCleanup=()=>{closed=true;controller?.abort();if(worker){const w=worker;worker=null;void w.terminate().catch(()=>{})}for(const r of rows)if(r.url)URL.revokeObjectURL(r.url);};
+  updateBulk();refresh()
 }
 
 /* ---------- PayPay CSV取り込み：ファイルは端末内で処理 ---------- */
@@ -1786,6 +2081,7 @@ document.addEventListener('click',e=>{
   else if(g('#fab'))editEntry();
   else if(g('#open_pdf'))armPdfImport();
   else if(g('#open_img'))armImageImport();
+  else if(g('#open_receipt'))armReceiptImport();
   else if(g('#open_csv'))armPayPayImport();
   else if(el=g('[data-e]'))editEntry(el.dataset.e);
   else if(g('.viz')){}

@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="家計簿">
 <title>家計簿</title>
-<!-- V8.8.1: レシートOCR用紙補正・合計照合・支払方法判定改善 -->
+<!-- V8.8.2: 給油レシート・影補正・税込金額照合・カード名認識 -->
 <style>
 :root{--bg:#f3f5f9;--card:#fff;--tx:#1c2430;--sub:#6b7686;--ac:#2f6fed;--line:#e3e7ee;--neg:#d6453d;--pos:#1f9d62;--hero:#2f6fed;color-scheme:light;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -1596,15 +1596,48 @@ function receiptDateFromText(text){
   }
   return choices.length===1?choices[0]:''
 }
+const receiptMitsui=/三井\s*住友\s*(?:カード)?|ミツイ\s*スミトモ\s*(?:カード)?|SMBC\s*(?:CARD|カード)/i;
+function receiptFuelContext(text){
+  const s=receiptNorm(text);
+  return /Ene\s*(?:Jet|Key)|ENEOS|オブリステーション|ハイオク|レギュラー|軽油/i.test(s)&&(/\d[.,]\d{1,3}\s*[LlＬ]\b/i.test(s)||/ハイオク|レギュラー|軽油|給油|Ene\s*Key/i.test(s))
+}
+function receiptFuelAmount(lines){
+  if(!receiptFuelContext(lines.join(' ')))return null;
+  const values=new Map(),computed=new Set();
+  let taxIncluded=false;
+  for(const line of lines){
+    if(/内\s*(?:消費税|税額|税)/.test(line))taxIncluded=true;
+    const m=line.match(/(\d{1,3}[.,]\d{1,3})\s*[Ll]\s*[@＠]\s*(\d{2,3}(?:[.,]\d{1,2})?)/i);
+    if(m){const n=Math.round(Number(m[1].replace(',','.'))*Number(m[2].replace(',','.')));if(n>0&&n<1000000)computed.add(n)}
+    if(/内\s*(?:消費税|税額|税)|税額|税抜|税別|値引|割引|クーポン|ポイント|残高|釣り|つり|預か|預り|単価|登録番号|承認|ID\b|円\s*\/\s*L/i.test(line))continue;
+    for(const t of receiptMoneyTokens(line).filter(t=>/^[¥￥\\]/.test(t.raw))){
+      const e=values.get(t.n)||{lines:new Set(),subtotal:false,taxBase:false};
+      e.lines.add(line);e.subtotal||=/小\s*計/.test(line);e.taxBase||=/10\s*%\s*対象/.test(line);values.set(t.n,e)
+    }
+  }
+  const eligible=[...values].filter(([n,e])=>e.lines.size>=2&&((computed.size===1&&computed.has(n))||(taxIncluded&&e.subtotal&&e.taxBase&&e.lines.size>=3)));
+  return eligible.length===1?eligible[0][0]:null
+}
+function receiptIssuerHint(lines){
+  // A damaged issuer name is a review hint, not an instruction to select a card.
+  const all=lines.join(' ');
+  if(!/VISA|MASTER|クレジット|Ene\s*Key/i.test(all))return '';
+  for(const line of lines){
+    if(!/売\s*上/.test(line))continue;
+    const s=line.replace(/^.*?売\s*上/,'').replace(/[^ァ-ヶぁ-んー]/g,'');
+    if(/ミ[ツリ]?イ.{0,5}[トた].{0,4}(?:ド|ト|語)$/.test(s)||/ミ[ツリ]?イ.{0,5}カ[ー]?[ドト]/.test(s))return '三井住友カードの可能性（要確認）';
+  }
+  return ''
+}
 function receiptPaymentEvidence(lines,amount=null){
   const methods=[
-    ['paypay',/pay\s*pay|ペイ\s*ペイ/i],['rakutenpay',/楽天\s*ペイ/i],['merpay',/メル\s*ペイ/i],['linepay',/line\s*pay/i],['d払い',/d\s*払い/i],['aupay',/au\s*pay/i],['suica',/suica|スイカ/i],['pasmo',/pasmo|パスモ/i],['waon',/waon|ワオン/i],['nanaco',/nanaco|ナナコ/i],['quicpay',/quic\s*pay|クイックペイ/i],['id',/\biD\b|アイディー/i],['visa',/visa/i],['mastercard',/master\s*card/i],['jcb',/jcb/i],['cash',/現\s*金/],['credit',/クレジット(?:カード)?|カード払い|デビット/]
+    ['mitsui',receiptMitsui],['paypay',/pay\s*pay|ペイ\s*ペイ/i],['rakutenpay',/楽天\s*ペイ/i],['merpay',/メル\s*ペイ/i],['linepay',/line\s*pay/i],['d払い',/d\s*払い/i],['aupay',/au\s*pay/i],['suica',/suica|スイカ/i],['pasmo',/pasmo|パスモ/i],['waon',/waon|ワオン/i],['nanaco',/nanaco|ナナコ/i],['quicpay',/quic\s*pay|クイックペイ/i],['id',/\biD\b|アイディー/i],['visa',/visa/i],['mastercard',/master\s*card/i],['jcb',/jcb/i],['cash',/現\s*金/],['credit',/クレジット(?:カード)?|カード払い|デビット/]
   ];
   const out=[];
   const notice=/現金(?:での|でお|払[いに]?|支払[い]?)(?:に限|のみ|の場合|で|は)|現金(?:特価|割引|会員|価格)|会員|クラブ|値引|割引|還元|キャンペーン|クーポン|利用可能|ご利用いただけ|使えます|ポイント|カード番号|残高|釣り|つり|預かり|預り|ご案内|お知らせ/i;
   for(let i=0;i<lines.length;i++){
     const line=lines[i],compact=line.replace(/\s+/g,'');
-    if(notice.test(compact)||/オーダー明細ID|取引番号|伝票番号|登録番号|電話|TEL/i.test(compact)&&!/[¥￥\\]\s*\d|\d\s*円/.test(line))continue;
+    if(notice.test(compact)||/オーダー明細ID|(?:アプリ|EneKey|ポイント|会員|端末|取引)\s*ID|取引番号|伝票番号|登録番号|電話|TEL/i.test(compact)&&!/[¥￥\\]\s*\d|\d\s*円/.test(line))continue;
     for(const [method,re] of methods){
       const m=line.match(re);if(!m)continue;
       // For payment labels prefer the amount printed after the method name, not a digit in a terminal ID.
@@ -1615,6 +1648,7 @@ function receiptPaymentEvidence(lines,amount=null){
       // Non-cash payment with a printed amount is stronger than a generic cash mention.
       let score=money.length?7:nums.length?4:method==='cash'?1:2;
       if(amount!==null&&nums.includes(amount))score+=5;
+      if(method==='mitsui'&&/売\s*上|カード|CARD/i.test(line))score+=14;
       if(nums.length>1)score-=3;
       if(method==='cash'&&/現金払いに限|現金払いの場合|現金払いのみ|現金でお支払|現金以外/.test(compact))continue;
       out.push({method,nums,explicit:money.length>0,score,line:line.slice(0,180)})
@@ -1627,7 +1661,15 @@ function receiptShopName(lines,context=''){
   const chain=/(?:オ[ーｰ]ケ[ーｰ]|オ[ーｰ]サ[ーｰ])/.test(compact)||(/everyday\s*low\s*price/i.test(head)&&(/オ[ーｰ]ケ[ーｰ]/.test(all)||/高品質|\bOK\b|KC4/i.test(head)));
   // The original example supplied by the user identifies this branch. Only correct with
   // the chain and a specific printed branch/phone match; never infer a branch from address or location.
+  // A partially damaged phone and branch may be corroborated across different OCR passes.
+  const okSlogan=/everyday\s*low\s*price/i.test(all),okPhone=/045[-ー−\s]*489[-ー−\s]*4793/.test(all);
+  const okNear=/045[-ー−\s]*489[-ー−\s]*479[38]/.test(all)&&/[ヶケヵ][^\n]{1,3}店/.test(all);
+  if(okSlogan&&(okPhone||okNear))return 'オーケー 鶴ヶ峰店';
   if(chain&&(/鶴[ヶケがカヵ]?\s*[峰峯蜂幅]店/.test(compact)||/045[-ー−\s]*489[-ー−\s]*4793/.test(head)))return 'オーケー 鶴ヶ峰店';
+  const fuel=receiptFuelContext(all);
+  if(fuel&&(/オブリステーション\s*西谷/.test(compact)||/045[-ー−\s]*381[-ー−\s]*3058/.test(head)))return 'オブリステーション西谷';
+  const station=header.map(x=>x.replace(/\s+/g,'')).find(x=>/^(?:オブリステーション|[ぁ-んァ-ヶ一-龠]{2,16}(?:ステーション|サービスステーション))[ぁ-んァ-ヶ一-龠]{1,14}$/.test(x));
+  if(station)return station;
   const ignore=/電話|TEL|FAX|住所|〒|登録番号|事業者番号|適格請求|インボイス|https?:|www\.|消費税|税額|合計|小計|日時|日付|レジ|担当|取引番号|店番号|伝票|カード番号|有効期限|お客様|営業時|お買上|お買い上|[0-9]{4}[年/.-]|[0-9]{2}:[0-9]{2}|^[0-9]|[¥￥\\]|円$|高品質|everyday\s*low\s*price|現金|会員|クラブ|割引|ネットスーパー|キャンペーン|ポイント|詳しく|ありがとうございます|ようこそ|お届け/i;
   const names=header.map((line,i)=>({line:line.trim(),idx:i,n:line.replace(/\s/g,'')})).filter(x=>x.n.length>=2&&x.n.length<=64&&/[ぁ-んァ-ヶ一-龠a-z]/i.test(x.n)&&!ignore.test(x.line)&&!(/^(?:領収書|領収証|レシート|お買上票|お客様控え|ご利用明細|取引明細|請求書|納品書|明細書|毎度|お会計|RECEIPT)$/i.test(x.n)));
   const branch=names.find(x=>/[぀-ヿ㐀-鿿]店$/.test(x.n));
@@ -1675,20 +1717,27 @@ function parseReceiptText(raw){
       amount=n;for(let i=candidates.length-1;i>=0;i--)if(candidates[i].amount!==n&&!candidates[i].explicit&&!candidates[i].strong&&candidates[i].amount<=99)candidates.splice(i,1);if(!candidates.some(x=>x.amount===n))candidates.push({amount:n,label:'決済金額（照合）',strong:true,explicit:true,ambiguous:false});
     }
   }
+  const fuelAmount=receiptFuelAmount(lines);
+  if(fuelAmount!==null){
+    const consistent=candidates.every(x=>x.amount===fuelAmount||(!x.explicit&&!x.strong&&x.amount<=99));
+    amount=consistent?fuelAmount:null;
+    if(!candidates.some(x=>x.amount===fuelAmount))candidates.push({amount:fuelAmount,label:'給油量・単価／税込金額（照合）',strong:true,explicit:true,ambiguous:false});
+  }
   payments=receiptPaymentEvidence(lines,amount);
   const by=new Map();for(const x of payments){const old=by.get(x.method);if(!old||old.score<x.score)by.set(x.method,x)}
   const ranked=[...by.values()].sort((a,b)=>b.score-a.score);
   const best=ranked[0],paymentMethod=best&&(!ranked[1]||best.score>ranked[1].score)?best.method:'';
-  return {date:receiptDateFromText(lines.join('\n')),shop:receiptShopName(lines),amount,candidates,payment:ranked.slice(0,4).map(x=>x.line).join(' ／ '),paymentMethod,paymentScore:best?.score||0};
+  return {date:receiptDateFromText(lines.join('\n')),shop:receiptShopName(lines),amount,candidates,payment:ranked.slice(0,4).map(x=>x.line).join(' ／ '),paymentMethod,paymentScore:best?.score||0,paymentHint:paymentMethod==='mitsui'?'三井住友カード':receiptIssuerHint(lines)};
 }
 function mergeReceiptResults(results,raws=[]){
   // Keep unambiguous fields, and require agreement of monetary/date readings across passes.
   const good=results.filter(Boolean),amounts=[...new Set(good.map(x=>x.amount).filter(x=>x!==null))],dates=[...new Set(good.map(x=>x.date).filter(Boolean))];
-  const shopRank=s=>!s?0:/^オーケー\s+鶴ヶ峰店$/.test(s)?10:/店$/.test(s)?5:s==='オーケー'?3:2;
+  const shopRank=s=>!s?0:/^オーケー\s+鶴ヶ峰店$/.test(s)?10:/店$/.test(s)?5:s==='オブリステーション西谷'?10:/ステーション/.test(s)?5:s==='オーケー'?3:2;
   const context=raws.join('\n');const shop=[...good.map(x=>x.shop),...raws.map(x=>receiptShopName(receiptNorm(x).split(/\r?\n/).map(t=>t.trim()).filter(Boolean),context))].sort((a,b)=>shopRank(b)-shopRank(a))[0]||'';
   const pay=good.slice().sort((a,b)=>b.paymentScore-a.paymentScore).find(x=>x.paymentMethod);
   const samePay=pay&&good.some(x=>x.paymentMethod&&x.paymentMethod!==pay.paymentMethod&&x.paymentScore===pay.paymentScore);
   const candidates=[...new Map(good.flatMap(x=>x.candidates).map(x=>[x.amount,x])).values()];
+  const conflict=amounts.length===1&&good.some(x=>x.candidates.some(c=>c.amount!==amounts[0]&&c.explicit&&c.strong));
   let date=dates.length===1?dates[0]:'';
   if(!dates.length&&/pay\s*pay|ペイペイ/i.test(context)){
     const md=new Set(),ids=new Set();
@@ -1703,22 +1752,24 @@ function mergeReceiptResults(results,raws=[]){
     const matches=[...ids].filter(d=>md.has(+d.slice(5,7)+'-'+ +d.slice(8,10)));
     if(matches.length===1&&md.size===1)date=matches[0]
   }
-  return {date,shop,amount:amounts.length===1?amounts[0]:null,candidates,payment:pay?.payment||good[0]?.payment||'',paymentMethod:samePay?'':pay?.paymentMethod||'',paymentScore:pay?.paymentScore||0}
+  return {date,shop,amount:amounts.length===1&&!conflict?amounts[0]:null,candidates,payment:pay?.payment||good[0]?.payment||'',paymentMethod:samePay?'':pay?.paymentMethod||'',paymentScore:pay?.paymentScore||0,paymentHint:pay?.paymentMethod==='mitsui'?'三井住友カード':good.find(x=>x.paymentHint)?.paymentHint||''}
 }
 function receiptDestinations(){return [...S.accs.filter(a=>a!==S.ext).map(a=>[a,a]),...S.cards.map(c=>['c:'+c.id,c.name+'（'+(c.linkedMethod?'連携支払':'カード')+'）'])]}
+function receiptIssuerChoices(p){return p?.paymentHint?.startsWith('三井住友カード')?S.cards.filter(c=>receiptMitsui.test(receiptShopKey(c.name))):[]}
 function receiptSuggestion(p){
   const dest=receiptDestinations(),valid=new Set(dest.map(x=>x[0])),key=receiptShopKey(p.shop);
   const history=key?S.tx.filter(t=>t.type==='exp'&&receiptShopKey(t.receiptShop||t.note)===key).sort((a,b)=>String(b.d||b.m).localeCompare(String(a.d||a.m))):[];
   const prior=history[0],method=p.paymentMethod||'';
-  const aliases={paypay:/paypay|ペイペイ/i,rakutenpay:/楽天ペイ/i,merpay:/メルペイ/i,linepay:/linepay/i,'d払い':/d払い/i,aupay:/aupay/i,suica:/suica|スイカ/i,pasmo:/pasmo|パスモ/i,waon:/waon|ワオン/i,nanaco:/nanaco|ナナコ/i,quicpay:/quicpay|クイックペイ/i,id:/^id$|アイディー/i,visa:/visa/i,mastercard:/mastercard/i,jcb:/jcb/i,cash:/^現金$/};
-  const match=aliases[method],candidates=match?dest.filter(([k])=>match.test(receiptShopKey(k.startsWith('c:')?S.cards.find(c=>'c:'+c.id===k)?.name:k))):[];
+  const aliases={mitsui:receiptMitsui,paypay:/paypay|ペイペイ/i,rakutenpay:/楽天ペイ/i,merpay:/メルペイ/i,linepay:/linepay/i,'d払い':/d払い/i,aupay:/aupay/i,suica:/suica|スイカ/i,pasmo:/pasmo|パスモ/i,waon:/waon|ワオン/i,nanaco:/nanaco|ナナコ/i,quicpay:/quicpay|クイックペイ/i,id:/^id$|アイディー/i,visa:/visa/i,mastercard:/mastercard/i,jcb:/jcb/i,cash:/^現金$/};
+  const match=aliases[method],candidates=match?dest.filter(([k])=>(method!=='mitsui'||k.startsWith('c:'))&&match.test(receiptShopKey(k.startsWith('c:')?S.cards.find(c=>'c:'+c.id===k)?.name:k))):[];
   let acc=candidates.length===1?candidates[0][0]:'';
+  if(p.paymentHint?.includes('要確認')&&method!=='mitsui')acc='';
   if(method==='paypay'&&candidates.length>1){const exact=candidates.filter(([k])=>/^(?:paypay|ペイペイ)$/i.test(receiptShopKey(k.startsWith('c:')?S.cards.find(c=>'c:'+c.id===k)?.name:k)));if(exact.length===1)acc=exact[0][0]}
   if(method==='cash'){const cash=candidates.find(([k])=>!k.startsWith('c:'));if(cash)acc=cash[0]}
   // Exact matching name is allowed, but an unknown explicit payment must never silently
   // fall back to a previous merchant's different payment method.
-  if(!acc&&!method&&!p.payment&&prior&&valid.has(prior.acc))acc=prior.acc;
-  if(!acc&&method==='credit'&&prior&&prior.acc.startsWith('c:')&&valid.has(prior.acc))acc=prior.acc;
+  if(!acc&&!method&&!p.payment&&!p.paymentHint&&prior&&valid.has(prior.acc))acc=prior.acc;
+  if(!acc&&method==='credit'&&!p.paymentHint&&prior&&prior.acc.startsWith('c:')&&valid.has(prior.acc))acc=prior.acc;
   return {acc,fee:prior&&S.exp.includes(prior.item)?prior.item:'',history:!!prior}
 }
 function receiptExisting(r){
@@ -1756,7 +1807,7 @@ function receiptEngine(){
 async function receiptFingerprint(file){
   try{if(globalThis.crypto?.subtle)return 'receipt:'+Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}return ''
 }
-function receiptPaperCrop(canvas){
+function receiptPaperCrop(canvas,strict=false){
   // Detect a long, light, low-saturation paper band. If detection is not strong,
   // keep the original rather than clipping printed details.
   const w=canvas.width,h=canvas.height;if(h<w*.95||w<240)return null;
@@ -1768,7 +1819,7 @@ function receiptPaperCrop(canvas){
     for(let x=0;x<sw;x++){
       let sum=0,n=0;for(let yy=Math.max(0,y-4);yy<Math.min(sh,y+5);yy++){
         const i=(yy*sw+x)*4,r=p[i],g=p[i+1],b=p[i+2];n++;
-        if((r+g+b)/3>145&&Math.max(r,g,b)-Math.min(r,g,b)<48)sum++;
+        if((r+g+b)/3>(strict?165:145)&&Math.max(r,g,b)-Math.min(r,g,b)<48&&(!strict||g-Math.max(r,b)<9))sum++;
       }vals.push(sum/n)
     }
     const runs=[];let last=-100;
@@ -1778,11 +1829,27 @@ function receiptPaperCrop(canvas){
     if(r&&r[1]-r[0]>=sw*.25&&r[1]-r[0]<=sw*.94&&r[0]<sw*.70&&r[1]>sw*.30)ends.push([y/sh,r[0]/sw,r[1]/sw])
   }
   thumb.width=thumb.height=1;
-  if(ends.length<12)return null;
-  const fit=k=>{const a=ends.reduce((s,x)=>s+x[0],0)/ends.length,b=ends.reduce((s,x)=>s+x[k],0)/ends.length,den=ends.reduce((s,x)=>s+(x[0]-a)**2,0);if(!den)return null;const m=ends.reduce((s,x)=>s+(x[0]-a)*(x[k]-b),0)/den;return [b-m*a,m]};
+  if(ends.length<(strict?10:12))return null;
+  const fit=k=>{
+    let rows=ends;
+    if(strict){
+      // Edge observations can be broken by logos and dark print. Fit only a long consistent edge.
+      let best=[];
+      for(const a of ends)for(const b of ends){
+        if(b[0]-a[0]<.40)continue;
+        const m=(b[k]-a[k])/(b[0]-a[0]);if(Math.abs(m)>.25)continue;
+        const matches=ends.filter(x=>Math.abs(x[k]-(a[k]+m*(x[0]-a[0])))<.025);
+        if(matches.length>best.length)best=matches;
+      }
+      if(best.length<8||best.at(-1)[0]-best[0][0]<.5)return null;
+      rows=best;
+    }
+    const a=rows.reduce((s,x)=>s+x[0],0)/rows.length,b=rows.reduce((s,x)=>s+x[k],0)/rows.length,den=rows.reduce((s,x)=>s+(x[0]-a)**2,0);if(!den)return null;const m=rows.reduce((s,x)=>s+(x[0]-a)*(x[k]-b),0)/den;
+    return [b-m*a+(strict?(k===1?-.012:.012):0),m]
+  };
   const l=fit(1),r=fit(2);if(!l||!r)return null;
   const a=t=>l[0]+l[1]*t,b=t=>r[0]+r[1]*t;
-  if(Math.abs(l[1])>.36||Math.abs(r[1])>.36||ends.filter(x=>Math.abs(x[1]-a(x[0]))<.035&&Math.abs(x[2]-b(x[0]))<.035).length<ends.length*.82)return null;
+  if(Math.abs(l[1])>.36||Math.abs(r[1])>.36||!strict&&ends.filter(x=>Math.abs(x[1]-a(x[0]))<.035&&Math.abs(x[2]-b(x[0]))<.035).length<ends.length*.82)return null;
   if([0,1].some(t=>a(t)<-.025||b(t)>1.025||b(t)-a(t)<.25||b(t)-a(t)>.94))return null;
   const width=Math.round(w*(b(.5)-a(.5)));if(width<180)return null;
   const out=document.createElement('canvas');out.width=width;out.height=h;const ctx=out.getContext('2d',{willReadFrequently:true});if(!ctx)return null;
@@ -1794,6 +1861,23 @@ function receiptPaperCrop(canvas){
 }
 function receiptContrast(c){const ctx=c.getContext('2d',{willReadFrequently:true}),pixels=ctx.getImageData(0,0,c.width,c.height),p=pixels.data;
   for(let i=0;i<p.length;i+=4){let v=(p[i]*.299+p[i+1]*.587+p[i+2]*.114-128)*1.19+128;v=Math.max(0,Math.min(255,v));p[i]=p[i+1]=p[i+2]=v;}ctx.putImageData(pixels,0,0)
+}
+function receiptShadowCorrect(source){
+  const w=source.width,h=source.height,out=document.createElement('canvas');out.width=w;out.height=h;
+  const ctx=out.getContext('2d',{willReadFrequently:true});ctx.drawImage(source,0,0);
+  const img=ctx.getImageData(0,0,w,h),p=img.data,step=12,gw=Math.ceil(w/step),gh=Math.ceil(h/step),stride=gw+1,table=new Float64Array((gw+1)*(gh+1));
+  for(let y=0;y<gh;y++){let sum=0;for(let x=0;x<gw;x++){
+    let n=0,v=0;for(let yy=y*step;yy<Math.min(h,(y+1)*step);yy+=2)for(let xx=x*step;xx<Math.min(w,(x+1)*step);xx+=2){v+=p[(yy*w+xx)*4];n++}
+    sum+=v/n;table[(y+1)*stride+x+1]=table[y*stride+x+1]+sum;
+  }}
+  const light=new Float32Array(gw*gh);
+  for(let y=0;y<gh;y++)for(let x=0;x<gw;x++){const a=Math.max(0,x-3),b=Math.min(gw,x+4),c=Math.max(0,y-3),d=Math.min(gh,y+4);light[y*gw+x]=(table[d*stride+b]-table[c*stride+b]-table[d*stride+a]+table[c*stride+a])/((b-a)*(d-c))}
+  for(let y=0;y<h;y++){const fy=Math.max(0,Math.min(gh-1,y/step-.5)),y0=Math.floor(fy),y1=Math.min(gh-1,y0+1),dy=fy-y0;
+    for(let x=0;x<w;x++){const fx=Math.max(0,Math.min(gw-1,x/step-.5)),x0=Math.floor(fx),x1=Math.min(gw-1,x0+1),dx=fx-x0;
+      const bg=(light[y0*gw+x0]*(1-dx)+light[y0*gw+x1]*dx)*(1-dy)+(light[y1*gw+x0]*(1-dx)+light[y1*gw+x1]*dx)*dy;
+      const i=(y*w+x)*4,v=Math.max(0,Math.min(255,255-(bg-p[i])*1.8-12));p[i]=p[i+1]=p[i+2]=v;
+    }
+  }ctx.putImageData(img,0,0);return out
 }
 async function receiptOCRPasses(worker,canvas,signal,stat){
   const results=[],raws=[];
@@ -1811,9 +1895,13 @@ async function receiptOCRPasses(worker,canvas,signal,stat){
   if(paper&&needs()&&!signal.aborted){
     await pass(paper,6,'背景を除いたレシートを再読み取りしています…');merged=mergeReceiptResults(results,raws)
   }
+  if(needs()&&!signal.aborted){
+    const corrected=receiptShadowCorrect(paper||canvas);
+    try{await pass(corrected,6,'折り目・影を補正して再読み取りしています…');merged=mergeReceiptResults(results,raws)}finally{corrected.width=corrected.height=1}
+  }
   // Japanese-only recognition is useful for blurred shop names. Restore the bilingual model
   // before continuing with the next receipt; never publish partial state as a confirmed transaction.
-  if(paper&&(!merged.shop||merged.shop==='オーケー'||!merged.date||!/店$/.test(merged.shop))&&!signal.aborted){
+  if(paper&&(!merged.shop||merged.shop==='オーケー'||!merged.date||!/(?:店$|ステーション)/.test(merged.shop)||receiptFuelContext(raws.join(' '))&&merged.paymentMethod!=='mitsui')&&!signal.aborted){
     await importStep(()=>worker.reinitialize('jpn'),signal,45000,'日本語読み取りの準備がタイムアウトしました。');
     await pass(paper,6,'店名・日付を日本語で再読み取りしています…');
     await importStep(()=>worker.reinitialize(['jpn','eng']),signal,45000,'読み取り機能の復帰がタイムアウトしました。');
@@ -1836,7 +1924,7 @@ async function receiptCanvas(file,angle,signal){
     const ctx=c.getContext('2d',{willReadFrequently:true});if(!ctx)throw Error('画像処理機能を利用できません。');
     ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.translate(c.width/2,c.height/2);ctx.rotate(rad);ctx.drawImage(img,-w/2,-h/2,w,h);
     // Capture edges before grayscale conversion; retain the original for first-pass OCR.
-    c.receiptPaper=receiptPaperCrop(c);if(c.receiptPaper)receiptContrast(c.receiptPaper);receiptContrast(c);return c
+    c.receiptPaper=receiptPaperCrop(c)||receiptPaperCrop(c,true);if(c.receiptPaper)receiptContrast(c.receiptPaper);receiptContrast(c);return c
   }finally{URL.revokeObjectURL(url)}
 }
 async function receiptWorker(signal,status){
@@ -1878,6 +1966,7 @@ function armReceiptImport(){
     <div class="receipt-fields"><label class="fl">利用日<input type="date" data-r="date" value="${esc(r.date)}" ${disabled}></label><label class="fl receipt-amount">税込合計（円）<input type="text" inputmode="numeric" data-money data-r="amount" value="${esc(r.amount)}" placeholder="金額を確認" ${disabled}></label>
     <label class="fl receipt-wide">店舗名・備考<input type="text" data-r="shop" value="${esc(r.shop)}" ${disabled}></label>
     <label class="fl receipt-wide">支払方法・口座<select data-r="acc" ${disabled}>${opts(r)}</select></label>
+    ${r.parsed?.paymentHint?`<div class="receipt-wide"><p class="note">カード名候補：${esc(r.parsed.paymentHint)}</p>${!r.acc?receiptIssuerChoices(r.parsed).map(c=>`<button type="button" class="btn" data-r="issuer" data-acc="${esc('c:'+c.id)}" ${disabled}>${esc(c.name)}を選択</button>`).join(''):''}</div>`:''}
     <label class="fl receipt-wide">費目<select data-r="fee" ${disabled}>${feeOptions(r)}</select></label>
     <label class="fl receipt-wide">新しい費目（任意）<input type="text" data-r="newFee" maxlength="64" value="" placeholder="必要な場合だけ入力" ${disabled}></label></div>
     ${cand.length?`<details class="receipt-candidates" ${r.parsed.amount===null?'open':''}><summary>読み取った合計候補（${cand.length}種類）</summary>${cand.map(x=>`<button type="button" class="btn" data-r="candidate" data-amount="${x.amount}" ${disabled}>${esc(x.label)}：${yen(x.amount)}</button>`).join('')}</details>`:''}
@@ -1907,7 +1996,7 @@ function armReceiptImport(){
   }
   function parseInto(r,raw,parsed=null){r.raw=raw;r.parsed=parsed||mergeReceiptResults(raw.split('--- 補助読み取り ---').map(parseReceiptText),raw.split('--- 補助読み取り ---'));const p=r.parsed,s=receiptSuggestion(p);
     r.date=p.date;r.shop=p.shop;r.amount=p.amount===null?'':moneyText(p.amount);r.acc=s.acc||'';r.fee=s.fee||'';r.allowDup=false;r.dupSig='';r.checked=true;
-    r.status=(p.amount===null?'税込合計を特定できません。候補から選ぶか原本を見て入力してください。':'読み取り候補を取得しました。原本と照合してください。')+(p.paymentMethod&&!s.acc?' 支払方法の候補が登録先に見つからない場合は手動選択してください。':'')+(s.history?' 過去の登録履歴も参考にしています。':'');
+    r.status=(p.amount===null?'税込合計を特定できません。候補から選ぶか原本を見て入力してください。':'読み取り候補を取得しました。原本と照合してください。')+((p.paymentMethod||p.paymentHint)&&!s.acc?' 支払方法は候補から選択するか、手動で設定してください。':'')+(s.history?' 過去の登録履歴も参考にしています。':'');
   }
   function add(file=null){
     const r={id:++serial,file,url:file?URL.createObjectURL(file):'',angle:0,key:'',raw:'',parsed:null,date:'',shop:'',amount:'',acc:'',fee:'',busy:false,checked:!file,allowDup:false,dupSig:'',status:file?'読み取り待ち':'原本を見ながら入力してください。'};rows.push(r);draw(r);refresh(true);return r
@@ -1964,6 +2053,7 @@ function armReceiptImport(){
     const k=b.dataset.r;
     if(k==='remove'){if(r.url)URL.revokeObjectURL(r.url);rows.splice(rows.indexOf(r),1);b.closest('[data-receipt-id]').remove();refresh(true)}
     else if(k==='retry'){if(running){toast('他の画像の読み取りが終わってから再読み取りしてください');return}if(confirm('このレシートの入力を読み取り結果で置き換えますか？'))void process([r])}
+    else if(k==='issuer'){const acc=b.dataset.acc;if(receiptIssuerChoices(r.parsed).some(c=>'c:'+c.id===acc)){r.acc=acc;el(r,'acc').value=acc;refresh(true)}}
     else if(k==='candidate'){r.amount=moneyText(+b.dataset.amount);el(r,'amount').value=r.amount;refresh(true)}
     else if(k==='readtext'){if(confirm('修正した文字から日付・店舗・合計・支払方法・費目候補を再判定しますか？')){parseInto(r,el(r,'raw').value);draw(r);refresh(true)}}
   });

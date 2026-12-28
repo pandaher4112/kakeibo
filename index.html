@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="家計簿">
 <title>家計簿</title>
-<!-- V8.8.2: 給油レシート・影補正・税込金額照合・カード名認識 -->
+<!-- V8.8.3: レシート部分OCR・曜日照合・学習型取り込み -->
 <style>
 :root{--bg:#f3f5f9;--card:#fff;--tx:#1c2430;--sub:#6b7686;--ac:#2f6fed;--line:#e3e7ee;--neg:#d6453d;--pos:#1f9d62;--hero:#2f6fed;color-scheme:light;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -782,7 +782,7 @@ function loans(){
 }
 function cardSet(){return`<div class="card">${titleIcon('card','カード・連携支払方法')}`+(S.cards.length?S.cards.map(cd=>`<div class="row" data-c="${cd.id}"><span class="ui-row">${iconBadge('card',cd.id)}<span>${esc(cd.name)}<small>${DL[cd.delay]}払い${cd.acc?'・引落 '+esc(cd.acc):''}</small></span></span><span class="note">編集</span></div>`).join(''):'<p class="note">カードはまだありません</p>')+`<button class="btn" id="addcard" style="margin-top:8px">${localIcon('card','ui-button-icon')}＋ カードを追加</button><p class="note">カードで支払った支出は使用月の支出として集計します。引落口座を設定すると、支払い月にその口座の残高から引かれます。</p></div>`}
 function settings(){
-  return graphSettings()+`<div class="card">${titleIcon('settings','表示設定')}<label class="theme-picker">アプリ全体の配色 <select id="app_theme">${detailThemes.map(([v,l])=>`<option value="${v}" ${detailTheme===v?'selected':''}>${l}</option>`).join('')}</select></label>${themeSwatches()}<div class="spacing-control"><div class="spacing-title"><label for="entry_space">明細・ローン・固定費入力画面の行間</label><output id="entry_space_value" for="entry_space">${entrySpace}</output></div><input id="entry_space" type="range" min="1" max="20" step="1" value="${entrySpace}"><div class="spacing-ends"><span>1　狭い</span><span>広い　20</span></div></div><p class="note">配色は全画面に、行間は明細・ローン・固定費の追加・編集画面に共通で反映し、この端末に自動保存します。</p></div>${visualEditor()}<div class="card">${titleIcon('bank','口座名と開始残高')}<label class="fl">残高の基準年月<input type="month" id="balance_start" value="${esc(balanceStartMonth())}"></label><p class="note" id="balance_anchor_hint">入力する金額は${ml(balanceStartMonth())}の前月末残高です。基準月を変更しても過去の明細や収支は移動しません。</p><div class="ar note"><span style="flex:1">口座名</span><span style="flex:1">基準月の開始残高（円）</span></div>`+S.accs.map((a,i)=>`<div class="ar"><input data-an="${i}" value="${esc(a)}"><input type="text" inputmode="numeric" data-money data-init="${i}" value="${moneyText(+S.init[a]||0)}"></div>`).join('')+`<button class="btn" id="addaccount" style="margin-top:8px">${localIcon('bank','ui-button-icon')}＋ 口座を追加</button><button class="btn" id="balance_save" style="margin-top:8px">${localIcon('save','ui-button-icon')}口座名・開始残高を保存</button><p class="note">名前を変えると、過去の明細も新しい名前に切り替わります。「${esc(S.ext)}」は残金の合計に含まれない口座です。</p></div>
+  return receiptLearningSettings()+graphSettings()+`<div class="card">${titleIcon('settings','表示設定')}<label class="theme-picker">アプリ全体の配色 <select id="app_theme">${detailThemes.map(([v,l])=>`<option value="${v}" ${detailTheme===v?'selected':''}>${l}</option>`).join('')}</select></label>${themeSwatches()}<div class="spacing-control"><div class="spacing-title"><label for="entry_space">明細・ローン・固定費入力画面の行間</label><output id="entry_space_value" for="entry_space">${entrySpace}</output></div><input id="entry_space" type="range" min="1" max="20" step="1" value="${entrySpace}"><div class="spacing-ends"><span>1　狭い</span><span>広い　20</span></div></div><p class="note">配色は全画面に、行間は明細・ローン・固定費の追加・編集画面に共通で反映し、この端末に自動保存します。</p></div>${visualEditor()}<div class="card">${titleIcon('bank','口座名と開始残高')}<label class="fl">残高の基準年月<input type="month" id="balance_start" value="${esc(balanceStartMonth())}"></label><p class="note" id="balance_anchor_hint">入力する金額は${ml(balanceStartMonth())}の前月末残高です。基準月を変更しても過去の明細や収支は移動しません。</p><div class="ar note"><span style="flex:1">口座名</span><span style="flex:1">基準月の開始残高（円）</span></div>`+S.accs.map((a,i)=>`<div class="ar"><input data-an="${i}" value="${esc(a)}"><input type="text" inputmode="numeric" data-money data-init="${i}" value="${moneyText(+S.init[a]||0)}"></div>`).join('')+`<button class="btn" id="addaccount" style="margin-top:8px">${localIcon('bank','ui-button-icon')}＋ 口座を追加</button><button class="btn" id="balance_save" style="margin-top:8px">${localIcon('save','ui-button-icon')}口座名・開始残高を保存</button><p class="note">名前を変えると、過去の明細も新しい名前に切り替わります。「${esc(S.ext)}」は残金の合計に含まれない口座です。</p></div>
   ${cardSet()}<div class="card">${titleIcon('tag','費目管理・開始月')}
   <details id="fee_management"><summary>費目・大項目を管理する</summary><div id="items"></div></details>
   
@@ -1113,7 +1113,7 @@ document.addEventListener('pointerup',endDrag);document.addEventListener('pointe
 ['gesturestart','gesturechange','gestureend'].forEach(ev=>document.addEventListener(ev,e=>e.preventDefault()));
 document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
 document.addEventListener('change',e=>{if(e.target.id!=='bk_file')return;const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{if(view!=='settings'||!$('#bk'))return;$('#bk').value=r.result;previewBackup();};r.onerror=()=>toast('ファイルを読み込めませんでした');r.readAsText(f);e.target.value='';});
-function backupSummary(d){return `口座 ${(d.accs||[]).filter(a=>a!==d.ext).length}件 ／ カード・連携支払方法 ${(d.cards||[]).length}件 ／ 収入費目 ${(d.inc||[]).length}件 ／ 支出費目 ${(d.exp||[]).length}件 ／ 明細・振替 ${(d.tx||[]).length}件`}
+function backupSummary(d){return `口座 ${(d.accs||[]).filter(a=>a!==d.ext).length}件 ／ カード・連携支払方法 ${(d.cards||[]).length}件 ／ 収入費目 ${(d.inc||[]).length}件 ／ 支出費目 ${(d.exp||[]).length}件 ／ 明細・振替 ${(d.tx||[]).length}件 ／ レシート学習 ${receiptLearnRules(d).length}件`}
 function prepareBackup(raw){
   let d;try{d=JSON.parse(String(raw).replace(/^\uFEFF/,''))}catch(e){throw Error('JSONの形式が正しくありません')}
   if(!d||typeof d!=='object'||Array.isArray(d))throw Error('家計簿のバックアップを選択してください');
@@ -1136,6 +1136,7 @@ function prepareBackup(raw){
   }
   if(d.linkedLoanEnds!=null){if(!Array.isArray(d.linkedLoanEnds)||d.linkedLoanEnds.some(x=>!x||typeof x.name!=='string'||!x.name.trim()||!isLoanDate(x.endDate)))throw Error('ローン終了予定日の情報が正しくありません');d.linkedLoanEnds=[...new Map(d.linkedLoanEnds.map(x=>[x.name,x])).values()]}
   if(d.visualPrefs!=null){const prefs={};if(typeof d.visualPrefs==='object'&&!Array.isArray(d.visualPrefs))for(const [k,v] of Object.entries(d.visualPrefs)){try{const a=JSON.parse(k);if(Array.isArray(a)&&a.length===2&&visualTypes.some(([t])=>t===a[0])&&typeof a[1]==='string'){const x=validVisual(v);if(x.icon||x.color)prefs[iconKey(a[0],a[1])]=x}}catch(e){}}d.visualPrefs=prefs}
+  if(d.receiptLearning!=null)d.receiptLearning=receiptLearnRules(d);
   if(d.balanceStart!=null&&!isLoanMonth(d.balanceStart))throw Error('開始残高の基準年月が不正です');
   if(typeof d.ext!=='string')d.ext='';
   for(const a of d.accs){const v=d.init[a];if(v==null)d.init[a]=0;else if(!Number.isFinite(+v))throw Error('開始残高に不正な値があります');else d.init[a]=+v}
@@ -1582,20 +1583,26 @@ function receiptMoneyTokens(s){
     const n=receiptAmount(m[0]);if(n!==null)out.push({n,raw:m[0],index:a})
   }return out
 }
-function receiptDateFromText(text){
-  const lines=receiptNorm(text).split(/\r?\n/);
-  const choices=[];
-  for(const line of lines){
+function receiptDateEvidence(text){
+  const out=[];
+  for(const line of receiptNorm(text).split(/\r?\n/)){
     if(/有効期限|利用期限|賞味期限|消費期限|ポイント期限|次回|予約日/.test(line))continue;
     const s=line.replace(/\s+/g,'');
-    for(const m of s.matchAll(/(?:(20\d{2})|令和(元|\d{1,2})|平成(元|\d{1,2})|R(\d{1,2}))[年/.\-](\d{1,2})[月/.\-](\d{1,2})日?/gi)){
+    for(const m of s.matchAll(/(?:(20\d{2})|令和(元|\d{1,2})|平成(元|\d{1,2})|R(\d{1,2}))[年/.\-](\d{1,2})[月/.\-](\d{1,2})日?(?:\(([日月火水木金土])(?:曜(?:日)?)?\))?/gi)){
       const y=m[1]?+m[1]:m[2]?2018+(m[2]==='元'?1:+m[2]):m[3]?1988+(m[3]==='元'?1:+m[3]):2018+ +m[4];
       const d=String(y).padStart(4,'0')+'-'+m[5].padStart(2,'0')+'-'+m[6].padStart(2,'0');
-      if(isLoanDate(d)&&!choices.includes(d))choices.push(d)
+      if(!isLoanDate(d))continue;
+      const wd=m[7],actual='日月火水木金土'[new Date(d+'T12:00:00').getDay()];
+      if(wd&&wd!==actual)continue;
+      out.push({date:d,score:wd?3:1})
     }
   }
-  return choices.length===1?choices[0]:''
+  return out
 }
+function receiptDateSelect(evidence){
+  const max=Math.max(0,...evidence.map(e=>e.score)),dates=[...new Set(evidence.filter(e=>e.score===max).map(e=>e.date))];return dates.length===1?dates[0]:''
+}
+function receiptDateFromText(text){return receiptDateSelect(receiptDateEvidence(text))}
 const receiptMitsui=/三井\s*住友\s*(?:カード)?|ミツイ\s*スミトモ\s*(?:カード)?|SMBC\s*(?:CARD|カード)/i;
 function receiptFuelContext(text){
   const s=receiptNorm(text);
@@ -1631,7 +1638,7 @@ function receiptIssuerHint(lines){
 }
 function receiptPaymentEvidence(lines,amount=null){
   const methods=[
-    ['mitsui',receiptMitsui],['paypay',/pay\s*pay|ペイ\s*ペイ/i],['rakutenpay',/楽天\s*ペイ/i],['merpay',/メル\s*ペイ/i],['linepay',/line\s*pay/i],['d払い',/d\s*払い/i],['aupay',/au\s*pay/i],['suica',/suica|スイカ/i],['pasmo',/pasmo|パスモ/i],['waon',/waon|ワオン/i],['nanaco',/nanaco|ナナコ/i],['quicpay',/quic\s*pay|クイックペイ/i],['id',/\biD\b|アイディー/i],['visa',/visa/i],['mastercard',/master\s*card/i],['jcb',/jcb/i],['cash',/現\s*金/],['credit',/クレジット(?:カード)?|カード払い|デビット/]
+    ['mitsui',receiptMitsui],['paypay',/pay\s*pay|ペイ\s*ペイ/i],['rakutenpay',/楽天\s*ペイ/i],['merpay',/メル\s*[ペベ]\s*[イィ]|mer\s*pay/i],['linepay',/line\s*pay/i],['d払い',/d\s*払い/i],['aupay',/au\s*pay/i],['suica',/suica|スイカ/i],['pasmo',/pasmo|パスモ/i],['waon',/waon|ワオン/i],['nanaco',/nanaco|ナナコ/i],['quicpay',/quic\s*pay|クイックペイ/i],['id',/\biD\b|アイディー/i],['visa',/visa/i],['mastercard',/master\s*card/i],['jcb',/jcb/i],['cash',/現\s*金/],['credit',/クレジット(?:カード)?|カード払い|デビット/]
   ];
   const out=[];
   const notice=/現金(?:での|でお|払[いに]?|支払[い]?)(?:に限|のみ|の場合|で|は)|現金(?:特価|割引|会員|価格)|会員|クラブ|値引|割引|還元|キャンペーン|クーポン|利用可能|ご利用いただけ|使えます|ポイント|カード番号|残高|釣り|つり|預かり|預り|ご案内|お知らせ/i;
@@ -1640,6 +1647,7 @@ function receiptPaymentEvidence(lines,amount=null){
     if(notice.test(compact)||/オーダー明細ID|(?:アプリ|EneKey|ポイント|会員|端末|取引)\s*ID|取引番号|伝票番号|登録番号|電話|TEL/i.test(compact)&&!/[¥￥\\]\s*\d|\d\s*円/.test(line))continue;
     for(const [method,re] of methods){
       const m=line.match(re);if(!m)continue;
+      if(method==='merpay'&&/メル\s*ベ/.test(m[0])&&!/^\s*メル\s*ベ[イィ]/.test(line))continue;
       // For payment labels prefer the amount printed after the method name, not a digit in a terminal ID.
       const tail=line.slice(m.index+m[0].length);
       let tokens=receiptMoneyTokens(tail);
@@ -1668,9 +1676,11 @@ function receiptShopName(lines,context=''){
   if(chain&&(/鶴[ヶケがカヵ]?\s*[峰峯蜂幅]店/.test(compact)||/045[-ー−\s]*489[-ー−\s]*4793/.test(head)))return 'オーケー 鶴ヶ峰店';
   const fuel=receiptFuelContext(all);
   if(fuel&&(/オブリステーション\s*西谷/.test(compact)||/045[-ー−\s]*381[-ー−\s]*3058/.test(head)))return 'オブリステーション西谷';
+  const sukiHead=receiptNorm(head).replace(/\s+/g,'');
+  if(/(?:株式|会社|會社|宗式会社)すき家|^すき家$/.test(sukiHead)||header.some(x=>/^すき家$/.test(x.replace(/\s/g,'')))||/(?:登録番号|事業者番号)[:：]?T2010401093920/i.test(sukiHead))return 'すき家';
   const station=header.map(x=>x.replace(/\s+/g,'')).find(x=>/^(?:オブリステーション|[ぁ-んァ-ヶ一-龠]{2,16}(?:ステーション|サービスステーション))[ぁ-んァ-ヶ一-龠]{1,14}$/.test(x));
   if(station)return station;
-  const ignore=/電話|TEL|FAX|住所|〒|登録番号|事業者番号|適格請求|インボイス|https?:|www\.|消費税|税額|合計|小計|日時|日付|レジ|担当|取引番号|店番号|伝票|カード番号|有効期限|お客様|営業時|お買上|お買い上|[0-9]{4}[年/.-]|[0-9]{2}:[0-9]{2}|^[0-9]|[¥￥\\]|円$|高品質|everyday\s*low\s*price|現金|会員|クラブ|割引|ネットスーパー|キャンペーン|ポイント|詳しく|ありがとうございます|ようこそ|お届け/i;
+  const ignore=/(?:東京都|北海道|(?:京都|大阪)府|[一-龠]{2,4}県)[一-龠ぁ-んァ-ヶ]+(?:市|区|郡|町|村)|新木場\d|電話|TEL|FAX|住所|〒|登録番号|事業者番号|適格請求|インボイス|https?:|www\.|消費税|税額|合計|小計|日時|日付|レジ|担当|取引番号|店番号|伝票|カード番号|有効期限|お客様|営業時|お買上|お買い上|[0-9]{4}[年/.-]|[0-9]{2}:[0-9]{2}|^[0-9]|[¥￥\\]|円$|高品質|everyday\s*low\s*price|現金|会員|クラブ|割引|ネットスーパー|キャンペーン|ポイント|詳しく|ありがとうございます|ようこそ|お届け/i;
   const names=header.map((line,i)=>({line:line.trim(),idx:i,n:line.replace(/\s/g,'')})).filter(x=>x.n.length>=2&&x.n.length<=64&&/[ぁ-んァ-ヶ一-龠a-z]/i.test(x.n)&&!ignore.test(x.line)&&!(/^(?:領収書|領収証|レシート|お買上票|お客様控え|ご利用明細|取引明細|請求書|納品書|明細書|毎度|お会計|RECEIPT)$/i.test(x.n)));
   const branch=names.find(x=>/[぀-ヿ㐀-鿿]店$/.test(x.n));
   if(chain){
@@ -1727,18 +1737,26 @@ function parseReceiptText(raw){
   const by=new Map();for(const x of payments){const old=by.get(x.method);if(!old||old.score<x.score)by.set(x.method,x)}
   const ranked=[...by.values()].sort((a,b)=>b.score-a.score);
   const best=ranked[0],paymentMethod=best&&(!ranked[1]||best.score>ranked[1].score)?best.method:'';
-  return {date:receiptDateFromText(lines.join('\n')),shop:receiptShopName(lines),amount,candidates,payment:ranked.slice(0,4).map(x=>x.line).join(' ／ '),paymentMethod,paymentScore:best?.score||0,paymentHint:paymentMethod==='mitsui'?'三井住友カード':receiptIssuerHint(lines)};
+  return {date:receiptDateFromText(lines.join('\n')),shop:receiptShopName(lines),amount,candidates,payment:ranked.slice(0,4).map(x=>x.line).join(' ／ '),paymentMethod,paymentScore:best?.score||0,paymentHint:paymentMethod==='mitsui'?'三井住友カード':paymentMethod==='merpay'?'メルペイ':receiptIssuerHint(lines)};
 }
 function mergeReceiptResults(results,raws=[]){
   // Keep unambiguous fields, and require agreement of monetary/date readings across passes.
   const good=results.filter(Boolean),amounts=[...new Set(good.map(x=>x.amount).filter(x=>x!==null))],dates=[...new Set(good.map(x=>x.date).filter(Boolean))];
-  const shopRank=s=>!s?0:/^オーケー\s+鶴ヶ峰店$/.test(s)?10:/店$/.test(s)?5:s==='オブリステーション西谷'?10:/ステーション/.test(s)?5:s==='オーケー'?3:2;
+  const shopRank=s=>!s?0:s==='すき家'?10:/^オーケー\s+鶴ヶ峰店$/.test(s)?10:/店$/.test(s)?5:s==='オブリステーション西谷'?10:/ステーション/.test(s)?5:s==='オーケー'?3:2;
   const context=raws.join('\n');const shop=[...good.map(x=>x.shop),...raws.map(x=>receiptShopName(receiptNorm(x).split(/\r?\n/).map(t=>t.trim()).filter(Boolean),context))].sort((a,b)=>shopRank(b)-shopRank(a))[0]||'';
   const pay=good.slice().sort((a,b)=>b.paymentScore-a.paymentScore).find(x=>x.paymentMethod);
   const samePay=pay&&good.some(x=>x.paymentMethod&&x.paymentMethod!==pay.paymentMethod&&x.paymentScore===pay.paymentScore);
   const candidates=[...new Map(good.flatMap(x=>x.candidates).map(x=>[x.amount,x])).values()];
+  if(!amounts.length&&!candidates.length){
+    const base=new Set();
+    for(const line of receiptNorm(context).split(/\r?\n/)){
+      const m=line.match(/(?:8|10)\s*%\s*対象[^¥￥\\]{0,12}[¥￥\\]\s*([0-9,]+)\s*内\s*消費税/);
+      if(m){const n=receiptAmount(m[1]);if(n!==null)base.add(n)}
+    }
+    if(base.size===1)candidates.push({amount:[...base][0],label:'税込対象額（合計か原本で確認）',strong:false,explicit:true,ambiguous:true});
+  }
   const conflict=amounts.length===1&&good.some(x=>x.candidates.some(c=>c.amount!==amounts[0]&&c.explicit&&c.strong));
-  let date=dates.length===1?dates[0]:'';
+  let date=raws.length?receiptDateSelect(raws.flatMap(receiptDateEvidence)):(dates.length===1?dates[0]:'');
   if(!dates.length&&/pay\s*pay|ペイペイ/i.test(context)){
     const md=new Set(),ids=new Set();
     for(const line of context.split(/\r?\n/)){
@@ -1752,15 +1770,53 @@ function mergeReceiptResults(results,raws=[]){
     const matches=[...ids].filter(d=>md.has(+d.slice(5,7)+'-'+ +d.slice(8,10)));
     if(matches.length===1&&md.size===1)date=matches[0]
   }
-  return {date,shop,amount:amounts.length===1&&!conflict?amounts[0]:null,candidates,payment:pay?.payment||good[0]?.payment||'',paymentMethod:samePay?'':pay?.paymentMethod||'',paymentScore:pay?.paymentScore||0,paymentHint:pay?.paymentMethod==='mitsui'?'三井住友カード':good.find(x=>x.paymentHint)?.paymentHint||''}
+  return {date,shop,amount:amounts.length===1&&!conflict?amounts[0]:null,candidates,payment:pay?.payment||good[0]?.payment||'',paymentMethod:samePay?'':pay?.paymentMethod||'',paymentScore:pay?.paymentScore||0,paymentHint:pay?.paymentMethod==='mitsui'?'三井住友カード':pay?.paymentMethod==='merpay'?'メルペイ':good.find(x=>x.paymentHint)?.paymentHint||''}
 }
 function receiptDestinations(){return [...S.accs.filter(a=>a!==S.ext).map(a=>[a,a]),...S.cards.map(c=>['c:'+c.id,c.name+'（'+(c.linkedMethod?'連携支払':'カード')+'）'])]}
 function receiptIssuerChoices(p){return p?.paymentHint?.startsWith('三井住友カード')?S.cards.filter(c=>receiptMitsui.test(receiptShopKey(c.name))):[]}
-function receiptSuggestion(p){
+function receiptLearnKeys(raw,shop){
+  const keys=new Set(),name=receiptShopKey(shop);
+  // Only merchant names and printed public registration numbers are retained. Never store OCR text, amounts, dates or card numbers.
+  if(name.length>=2&&name.length<=60&&/^[ぁ-んァ-ヶ一-龠a-zー]+$/i.test(name)&&!/(?:東京都|北海道|[一-龠]{2,4}県|株式会社$|領収証|領収書|レシート|ポイント|現金|合計)/.test(name))keys.add('name:'+name);
+  for(const line of receiptNorm(raw).split(/\r?\n/)){
+    if(!/登録番号|事業者番号|適格請求/.test(line.replace(/\s/g,'')))continue;
+    const m=line.replace(/\s/g,'').match(/T(\d{13})(?!\d)/i);if(m)keys.add('tax:'+m[1]);
+  }
+  return [...keys].slice(0,8)
+}
+function receiptLearnRules(data=S){
+  const list=Array.isArray(data.receiptLearning)?data.receiptLearning:[];
+  return list.filter(r=>r&&typeof r.id==='string'&&/^[a-z0-9]{1,20}$/i.test(r.id)&&typeof r.shop==='string'&&r.shop.trim()&&r.shop.length<=100&&Array.isArray(r.keys))
+    .slice(0,300).map(r=>({id:r.id,shop:r.shop,keys:[...new Set(r.keys.filter(k=>typeof k==='string'&&(/^tax:\d{13}$/.test(k)||/^name:[ぁ-んァ-ヶ一-龠a-zー]{2,60}$/i.test(k))))].slice(0,12),acc:typeof r.acc==='string'?r.acc.slice(0,120):'',fee:typeof r.fee==='string'?r.fee.slice(0,64):''}))
+}
+function receiptLearnMatch(raw,parsed,rules=receiptLearnRules()){
+  const keys=receiptLearnKeys(raw,parsed.shop),hits=rules.filter(r=>r.keys.some(k=>keys.includes(k)));
+  if(hits.length!==1)return null;const r=hits[0];if(parsed.shop&&/(?:店$|ステーション)/.test(parsed.shop)&&receiptShopKey(parsed.shop)!==receiptShopKey(r.shop)&&!r.keys.includes('name:'+receiptShopKey(parsed.shop)))return null;return r
+}
+function receiptLearnUpdate(rules,r){
+  if(!r.learn)return rules;
+  const shop=r.shop.trim().slice(0,100),keys=[...new Set([...receiptLearnKeys(r.raw,r.ocrShop||r.parsed?.shop||''),...receiptLearnKeys('',shop)])];
+  if(!keys.length)return rules;
+  const same=rules.find(x=>receiptShopKey(x.shop)===receiptShopKey(shop));
+  const next={id:same?.id||uid(),shop,keys:[...new Set([...(same?.keys||[]),...keys])].slice(0,12),acc:r.acc,fee:r.fee.trim()};
+  return [next,...rules.filter(x=>x.id!==next.id)].slice(0,300)
+}
+function receiptLearningSettings(){
+  const rules=receiptLearnRules();
+  return `<div class="card">${titleIcon('document','レシート学習管理')}<p class="note">原本と照合して登録した店舗名・支払方法・費目を次回の候補に使用します。金額・日付は学習しません。写真や認識全文は保存しません。</p><details><summary>学習済み店舗（${rules.length}件）</summary>${rules.length?rules.map(r=>`<button class="life-record" data-receipt-learn-edit="${esc(r.id)}"><span>${esc(r.shop)}<small>${esc((receiptDestinations().find(x=>x[0]===r.acc)?.[1]||'支払方法未設定')+' ・ '+(S.exp.includes(r.fee)?r.fee:'費目未設定'))}</small></span><span>編集 ›</span></button>`).join(''):'<p class="note">まだ学習データはありません。</p>'}</details></div>`
+}
+function receiptLearningEdit(id){
+  const r=receiptLearnRules().find(x=>x.id===id);if(!r)return;
+  openForm('レシート学習内容',()=>[{k:'shop',l:'店舗名',t:'text'},{k:'acc',l:'支払方法候補',t:'sel',o:[['','未設定'],...receiptDestinations()]},{k:'fee',l:'費目候補',t:'sel',o:[['','未設定'],...S.exp.map(x=>[x,x])]}],{...r,acc:receiptDestinations().some(x=>x[0]===r.acc)?r.acc:'',fee:S.exp.includes(r.fee)?r.fee:''},v=>{
+    const shop=String(v.shop||'').trim();if(!shop||shop.length>100){toast('店舗名を100文字以内で入力してください');return false}
+    S.receiptLearning=receiptLearnRules().map(x=>x.id===id?{...x,shop,acc:v.acc,fee:v.fee,keys:[...new Set([...x.keys,...receiptLearnKeys('',shop)])].slice(0,12)}:x)
+  },()=>{S.receiptLearning=receiptLearnRules().filter(x=>x.id!==id)})
+}
+function receiptSuggestion(p,learned=null){
   const dest=receiptDestinations(),valid=new Set(dest.map(x=>x[0])),key=receiptShopKey(p.shop);
   const history=key?S.tx.filter(t=>t.type==='exp'&&receiptShopKey(t.receiptShop||t.note)===key).sort((a,b)=>String(b.d||b.m).localeCompare(String(a.d||a.m))):[];
   const prior=history[0],method=p.paymentMethod||'';
-  const aliases={mitsui:receiptMitsui,paypay:/paypay|ペイペイ/i,rakutenpay:/楽天ペイ/i,merpay:/メルペイ/i,linepay:/linepay/i,'d払い':/d払い/i,aupay:/aupay/i,suica:/suica|スイカ/i,pasmo:/pasmo|パスモ/i,waon:/waon|ワオン/i,nanaco:/nanaco|ナナコ/i,quicpay:/quicpay|クイックペイ/i,id:/^id$|アイディー/i,visa:/visa/i,mastercard:/mastercard/i,jcb:/jcb/i,cash:/^現金$/};
+  const aliases={mitsui:receiptMitsui,paypay:/paypay|ペイペイ/i,rakutenpay:/楽天ペイ/i,merpay:/メル(?:ペイ|pay)|merpay/i,linepay:/linepay/i,'d払い':/d払い/i,aupay:/aupay/i,suica:/suica|スイカ/i,pasmo:/pasmo|パスモ/i,waon:/waon|ワオン/i,nanaco:/nanaco|ナナコ/i,quicpay:/quicpay|クイックペイ/i,id:/^id$|アイディー/i,visa:/visa/i,mastercard:/mastercard/i,jcb:/jcb/i,cash:/^現金$/};
   const match=aliases[method],candidates=match?dest.filter(([k])=>(method!=='mitsui'||k.startsWith('c:'))&&match.test(receiptShopKey(k.startsWith('c:')?S.cards.find(c=>'c:'+c.id===k)?.name:k))):[];
   let acc=candidates.length===1?candidates[0][0]:'';
   if(p.paymentHint?.includes('要確認')&&method!=='mitsui')acc='';
@@ -1770,7 +1826,10 @@ function receiptSuggestion(p){
   // fall back to a previous merchant's different payment method.
   if(!acc&&!method&&!p.payment&&!p.paymentHint&&prior&&valid.has(prior.acc))acc=prior.acc;
   if(!acc&&method==='credit'&&!p.paymentHint&&prior&&prior.acc.startsWith('c:')&&valid.has(prior.acc))acc=prior.acc;
-  return {acc,fee:prior&&S.exp.includes(prior.item)?prior.item:'',history:!!prior}
+  const learnedAcc=learned&&valid.has(learned.acc)?learned.acc:'';
+  // A valid current OCR payment takes precedence. Learned payment remains a one-tap candidate.
+  if(learned&&(!method&&!p.payment&&!p.paymentHint||method==='credit'))acc='';
+  return {acc,fee:learned&&S.exp.includes(learned.fee)?learned.fee:prior&&S.exp.includes(prior.item)?prior.item:'',history:!!prior,learnedAcc:!acc&&(!method||['credit','visa','mastercard','jcb'].includes(method))?learnedAcc:''}
 }
 function receiptExisting(r){
   if(r.key&&S.tx.some(t=>t.receiptKey===r.key))return {exact:true,rows:[]};
@@ -1879,18 +1938,25 @@ function receiptShadowCorrect(source){
     }
   }ctx.putImageData(img,0,0);return out
 }
+function receiptRegion(source,x,y,w,h){
+  const c=document.createElement('canvas'),sx=Math.round(source.width*x),sy=Math.round(source.height*y),sw=Math.min(source.width-sx,Math.round(source.width*w)),sh=Math.min(source.height-sy,Math.round(source.height*h));
+  const scale=Math.min(2,1800/sw,1900/sh);c.width=Math.max(1,Math.round(sw*scale));c.height=Math.max(1,Math.round(sh*scale));c.getContext('2d').drawImage(source,sx,sy,sw,sh,0,0,c.width,c.height);return c
+}
 async function receiptOCRPasses(worker,canvas,signal,stat){
   const results=[],raws=[];
-  const pass=async(c,psm,label)=>{if(signal.aborted)return;stat(label);
+  const pass=async(c,psm,label,kind='full')=>{if(signal.aborted)return;stat(label);
     await importStep(()=>worker.setParameters({tessedit_pageseg_mode:String(psm),preserve_interword_spaces:'1'}),signal,15000,'OCRの設定がタイムアウトしました。');
     const result=await importStep(()=>worker.recognize(c,{},{text:true}),signal,120000,'レシート読み取りが時間内に終わりませんでした。');
     if(signal.aborted)return;
-    const raw=result?.data?.text||'';raws.push(raw);results.push(parseReceiptText(raw))
+    const raw=result?.data?.text||'';const p=parseReceiptText(raw);
+    if(kind==='head'){p.amount=null;p.candidates=[];p.payment='';p.paymentMethod='';p.paymentScore=0;p.paymentHint=''}
+    if(kind==='pay'){p.shop='';p.date='';p.amount=null;p.candidates=[]}
+    raws.push((kind==='head'?'【店名・日付の補助読み取り】\n':kind==='pay'?'【支払方法の補助読み取り】\n':'')+raw);results.push(p)
   };
   await pass(canvas,6,'レシートの文字を読み取っています…');
   let merged=mergeReceiptResults(results,raws);
   const paper=canvas.receiptPaper;let workerFailed=false;
-  const needs=()=>!merged.date||merged.amount===null||!merged.paymentMethod||merged.paymentScore<7||!merged.shop||merged.shop==='オーケー'||/高品質|everyday/i.test(merged.shop);
+  const needs=()=>!merged.date||merged.shop==='すき家'&&!receiptDateEvidence(raws.join('\n')).some(e=>e.date===merged.date&&e.score===3)||merged.amount===null||!merged.paymentMethod||merged.paymentScore<7||!merged.shop||merged.shop==='オーケー'||/高品質|everyday/i.test(merged.shop);
   try{
   if(paper&&needs()&&!signal.aborted){
     await pass(paper,6,'背景を除いたレシートを再読み取りしています…');merged=mergeReceiptResults(results,raws)
@@ -1901,9 +1967,30 @@ async function receiptOCRPasses(worker,canvas,signal,stat){
   }
   // Japanese-only recognition is useful for blurred shop names. Restore the bilingual model
   // before continuing with the next receipt; never publish partial state as a confirmed transaction.
-  if(paper&&(!merged.shop||merged.shop==='オーケー'||!merged.date||!/(?:店$|ステーション)/.test(merged.shop)||receiptFuelContext(raws.join(' '))&&merged.paymentMethod!=='mitsui')&&!signal.aborted){
+  if((needs()||paper&&(!/(?:店$|ステーション)/.test(merged.shop)||receiptFuelContext(raws.join(' '))&&merged.paymentMethod!=='mitsui'))&&!signal.aborted){
     await importStep(()=>worker.reinitialize('jpn'),signal,45000,'日本語読み取りの準備がタイムアウトしました。');
-    await pass(paper,6,'店名・日付を日本語で再読み取りしています…');
+    if(paper)await pass(paper,6,'店名・日付を日本語で再読み取りしています…');
+    merged=mergeReceiptResults(results,raws);
+    if(!merged.date||!receiptDateEvidence(raws.join('\n')).some(e=>e.date===merged.date&&e.score===3)||!merged.shop||/住所|東京都|区.*\d|^[a-z\s]+$/i.test(merged.shop)||!/(?:すき家|店$|ステーション)/.test(merged.shop)){
+      const src=paper||canvas;
+      const head=receiptRegion(src,paper?0:.16,.07,paper?1:.84,.36);
+      try{await pass(head,6,'店舗名・利用日を拡大しています…','head')}finally{head.width=head.height=1}
+      merged=mergeReceiptResults(results,raws);
+      if(!merged.date||merged.shop==='すき家'&&!receiptDateEvidence(raws.join('\n')).some(e=>e.date===merged.date&&e.score===3)){
+        const headerBand=receiptRegion(src,paper?0:.19,.10,paper?1:.81,.25);
+        try{await pass(headerBand,6,'利用日の数字・曜日を再確認しています…','head')}finally{headerBand.width=headerBand.height=1}
+        merged=mergeReceiptResults(results,raws);
+      }
+    }
+    if(!merged.paymentMethod||merged.paymentScore<7){
+      const src=paper||canvas,c=receiptRegion(src,paper?0:.16,.54,paper?1:.84,.36);
+      try{await pass(c,6,'決済欄を拡大しています…','pay')}finally{c.width=c.height=1}
+      merged=mergeReceiptResults(results,raws);
+      if(!merged.paymentMethod){
+        const band=receiptRegion(src,paper?0:.16,.65,paper?1:.84,.16);
+        try{await pass(band,6,'決済名を補助読み取りしています…','pay')}finally{band.width=band.height=1}
+      }
+    }
     await importStep(()=>worker.reinitialize(['jpn','eng']),signal,45000,'読み取り機能の復帰がタイムアウトしました。');
     merged=mergeReceiptResults(results,raws)
   }
@@ -1966,13 +2053,15 @@ function armReceiptImport(){
     <div class="receipt-fields"><label class="fl">利用日<input type="date" data-r="date" value="${esc(r.date)}" ${disabled}></label><label class="fl receipt-amount">税込合計（円）<input type="text" inputmode="numeric" data-money data-r="amount" value="${esc(r.amount)}" placeholder="金額を確認" ${disabled}></label>
     <label class="fl receipt-wide">店舗名・備考<input type="text" data-r="shop" value="${esc(r.shop)}" ${disabled}></label>
     <label class="fl receipt-wide">支払方法・口座<select data-r="acc" ${disabled}>${opts(r)}</select></label>
-    ${r.parsed?.paymentHint?`<div class="receipt-wide"><p class="note">カード名候補：${esc(r.parsed.paymentHint)}</p>${!r.acc?receiptIssuerChoices(r.parsed).map(c=>`<button type="button" class="btn" data-r="issuer" data-acc="${esc('c:'+c.id)}" ${disabled}>${esc(c.name)}を選択</button>`).join(''):''}</div>`:''}
+    ${r.parsed?.paymentHint?`<div class="receipt-wide"><p class="note">支払方法候補：${esc(r.parsed.paymentHint)}</p>${!r.acc?receiptIssuerChoices(r.parsed).map(c=>`<button type="button" class="btn" data-r="issuer" data-acc="${esc('c:'+c.id)}" ${disabled}>${esc(c.name)}を選択</button>`).join(''):''}</div>`:''}
+    ${r.learnedAcc&&!r.acc&&receiptDestinations().some(x=>x[0]===r.learnedAcc)?`<div class="receipt-wide"><button type="button" class="btn" data-r="learnedAcc">${esc(receiptDestinations().find(x=>x[0]===r.learnedAcc)[1])}を選択（学習候補）</button></div>`:''}
     <label class="fl receipt-wide">費目<select data-r="fee" ${disabled}>${feeOptions(r)}</select></label>
     <label class="fl receipt-wide">新しい費目（任意）<input type="text" data-r="newFee" maxlength="64" value="" placeholder="必要な場合だけ入力" ${disabled}></label></div>
     ${cand.length?`<details class="receipt-candidates" ${r.parsed.amount===null?'open':''}><summary>読み取った合計候補（${cand.length}種類）</summary>${cand.map(x=>`<button type="button" class="btn" data-r="candidate" data-amount="${x.amount}" ${disabled}>${esc(x.label)}：${yen(x.amount)}</button>`).join('')}</details>`:''}
     ${r.parsed?.payment?`<p class="note">支払方法の読み取り：${esc(r.parsed.payment)}</p>`:''}
     <details class="receipt-ocr"><summary>認識した文字を確認・修正</summary><textarea data-r="raw" rows="5" placeholder="OCR結果、またはレシートの文字を貼り付け" ${disabled}>${esc(r.raw)}</textarea><button type="button" class="btn" data-r="readtext" ${disabled}>文字から再判定</button></details>
     <div data-r="compare" class="receipt-comparison"></div><label class="fl c"><input type="checkbox" data-r="allowDup" ${r.allowDup?'checked':''}>同じ日・金額ですが別の取引です</label>
+    <label class="fl c"><input type="checkbox" data-r="learn" ${r.learn?'checked':''} ${disabled}>この店舗名・支払方法・費目を次回に活用する</label>
     <label class="fl c receipt-check"><input type="checkbox" data-r="checked" ${r.checked?'checked':''} ${disabled}>登録対象</label></section>`
   }
   function draw(r){const old=out.querySelector('[data-receipt-id="'+r.id+'"]');if(old)old.outerHTML=rowHTML(r);else out.insertAdjacentHTML('beforeend',rowHTML(r))}
@@ -1994,12 +2083,12 @@ function armReceiptImport(){
     $('#receipt_review').textContent='登録予定：'+count+'件 ／ '+yen(sum)+(errors?' ・ '+errors+'件の入力・重複確認が必要です':'')+(running?' ・ 読み取り中':'');
     commit.disabled=running||!count||errors>0||!confirmBox.checked;
   }
-  function parseInto(r,raw,parsed=null){r.raw=raw;r.parsed=parsed||mergeReceiptResults(raw.split('--- 補助読み取り ---').map(parseReceiptText),raw.split('--- 補助読み取り ---'));const p=r.parsed,s=receiptSuggestion(p);
+  function parseInto(r,raw,parsed=null){r.raw=raw;const parts=raw.split('--- 補助読み取り ---');r.parsed=parsed||mergeReceiptResults(parts.map(text=>{const p=parseReceiptText(text);if(text.trimStart().startsWith('【店名・日付の補助読み取り】')){p.amount=null;p.candidates=[];p.payment='';p.paymentMethod='';p.paymentScore=0;p.paymentHint=''}else if(text.trimStart().startsWith('【支払方法の補助読み取り】')){p.shop='';p.date='';p.amount=null;p.candidates=[]}return p}),parts);const p=r.parsed;r.ocrShop=p.shop;const learned=receiptLearnMatch(raw,p);if(learned)p.shop=learned.shop;const s=receiptSuggestion(p,learned);r.learnedAcc=s.learnedAcc;r.learned=!!learned;
     r.date=p.date;r.shop=p.shop;r.amount=p.amount===null?'':moneyText(p.amount);r.acc=s.acc||'';r.fee=s.fee||'';r.allowDup=false;r.dupSig='';r.checked=true;
-    r.status=(p.amount===null?'税込合計を特定できません。候補から選ぶか原本を見て入力してください。':'読み取り候補を取得しました。原本と照合してください。')+((p.paymentMethod||p.paymentHint)&&!s.acc?' 支払方法は候補から選択するか、手動で設定してください。':'')+(s.history?' 過去の登録履歴も参考にしています。':'');
+    r.status=(p.amount===null?'税込合計を特定できません。候補から選ぶか原本を見て入力してください。':'読み取り候補を取得しました。原本と照合してください。')+((p.paymentMethod||p.paymentHint)&&!s.acc?' 支払方法は候補から選択するか、手動で設定してください。':'')+(s.history?' 過去の登録履歴も参考にしています。':'')+(learned?' 学習済みの店舗情報を参考にしています。':'');
   }
   function add(file=null){
-    const r={id:++serial,file,url:file?URL.createObjectURL(file):'',angle:0,key:'',raw:'',parsed:null,date:'',shop:'',amount:'',acc:'',fee:'',busy:false,checked:!file,allowDup:false,dupSig:'',status:file?'読み取り待ち':'原本を見ながら入力してください。'};rows.push(r);draw(r);refresh(true);return r
+    const r={id:++serial,file,url:file?URL.createObjectURL(file):'',angle:0,key:'',raw:'',parsed:null,date:'',shop:'',amount:'',acc:'',fee:'',busy:false,learn:true,checked:!file,allowDup:false,dupSig:'',status:file?'読み取り待ち':'原本を見ながら入力してください。'};rows.push(r);draw(r);refresh(true);return r
   }
   const stat=s=>{workerStatus=s;status.textContent=s};
   async function process(queue){
@@ -2042,7 +2131,7 @@ function armReceiptImport(){
     const key=e.target.dataset.r,r=rows.find(x=>x.id===+e.target.closest('[data-receipt-id]')?.dataset.receiptId);if(!r||r.busy)return;
     if(['date','amount','shop','acc','fee','raw'].includes(key))r[key]=e.target.value;
     else if(key==='newFee'){r.fee=e.target.value.trim()||el(r,'fee').value}
-    else if(key==='checked'||key==='allowDup')r[key]=e.target.checked;
+    else if(key==='checked'||key==='allowDup'||key==='learn')r[key]=e.target.checked;
     else if(key==='angle'){r.angle=Number(e.target.value);return}
     else return;
     if(key==='fee')el(r,'newFee').value='';
@@ -2053,6 +2142,7 @@ function armReceiptImport(){
     const k=b.dataset.r;
     if(k==='remove'){if(r.url)URL.revokeObjectURL(r.url);rows.splice(rows.indexOf(r),1);b.closest('[data-receipt-id]').remove();refresh(true)}
     else if(k==='retry'){if(running){toast('他の画像の読み取りが終わってから再読み取りしてください');return}if(confirm('このレシートの入力を読み取り結果で置き換えますか？'))void process([r])}
+    else if(k==='learnedAcc'){if(receiptDestinations().some(x=>x[0]===r.learnedAcc)){r.acc=r.learnedAcc;el(r,'acc').value=r.acc;refresh(true)}}
     else if(k==='issuer'){const acc=b.dataset.acc;if(receiptIssuerChoices(r.parsed).some(c=>'c:'+c.id===acc)){r.acc=acc;el(r,'acc').value=acc;refresh(true)}}
     else if(k==='candidate'){r.amount=moneyText(+b.dataset.amount);el(r,'amount').value=r.amount;refresh(true)}
     else if(k==='readtext'){if(confirm('修正した文字から日付・店舗・合計・支払方法・費目候補を再判定しますか？')){parseInto(r,el(r,'raw').value);draw(r);refresh(true)}}
@@ -2062,7 +2152,8 @@ function armReceiptImport(){
     refresh();if(commit.disabled)return;
     const review=receiptBatchReview(rows),entries=receiptEntries(review);
     if(!entries.length||entries.length!==review.filter(x=>x.r.checked).length){refresh(true);return}
-    const next={...S,lastImport:new Date().toISOString(),exp:[...new Set([...S.exp,...entries.map(t=>t.item)])],tx:[...S.tx,...entries]};
+    const learnedRules=review.filter(x=>x.r.checked&&!x.exact&&x.valid&&(!x.possible||x.r.allowDup)).reduce((rules,x)=>receiptLearnUpdate(rules,x.r),receiptLearnRules());
+    const next={...S,receiptLearning:learnedRules,lastImport:new Date().toISOString(),exp:[...new Set([...S.exp,...entries.map(t=>t.item)])],tx:[...S.tx,...entries]};
     try{localStorage.setItem(KEY,JSON.stringify(next))}catch(e){stat('保存できませんでした。既存の明細は変更していません。');return}
     S=next;cur=entries.reduce((m,t)=>t.m>m?t.m:m,entries[0].m);view='list';listMode='days';graphReturn=null;pieFilter=null;accountFilter=null;flt=null;selectedDay='';closeImport();window.scrollTo(0,0);toast(entries.length+'件のレシートを登録しました');
   };
@@ -2313,6 +2404,7 @@ document.addEventListener('click',e=>{
   else if(g('#open_pdf'))armPdfImport();
   else if(g('#open_img'))armImageImport();
   else if(g('#open_receipt'))armReceiptImport();
+  else if(el=g('[data-receipt-learn-edit]'))receiptLearningEdit(el.dataset.receiptLearnEdit);
   else if(g('#open_csv'))armPayPayImport();
   else if(el=g('[data-e]'))editEntry(el.dataset.e);
   else if(g('.viz')){}
@@ -2341,7 +2433,7 @@ document.addEventListener('click',e=>{
     S.tx.forEach(t=>{t.acc=mp[t.acc]||t.acc;if(t.to)t.to=mp[t.to]||t.to});
     if(mp[S.ext])S.ext=mp[S.ext];if(S.life?.fixed)S.life.fixed.forEach(x=>{if(mp[x.payAcc])x.payAcc=mp[x.payAcc]});
     S.cards.forEach(c=>{if(c.acc)c.acc=mp[c.acc]||c.acc});S.loans.forEach(l=>{if(l.acc)l.acc=mp[l.acc]||l.acc;if(l.fundAcc)l.fundAcc=mp[l.fundAcc]||l.fundAcc});
-    if(S.visualPrefs)S.visualPrefs=renamedVisuals(mp,'account');S.accs=names;S.init=init;if(g('#balance_save')||S.balanceStart||anchor!==balanceStartMonth())S.balanceStart=anchor;
+    if(S.visualPrefs)S.visualPrefs=renamedVisuals(mp,'account');if(S.receiptLearning)S.receiptLearning=receiptLearnRules().map(r=>({...r,acc:mp[r.acc]||r.acc}));S.accs=names;S.init=init;if(g('#balance_save')||S.balanceStart||anchor!==balanceStartMonth())S.balanceStart=anchor;
     const sp=id=>$(id).value.split(',').map(s=>s.trim()).filter(Boolean);
     const ns=$('#s_start').value;if(g('#s_save')&&ns&&ns!==S.start){S.start=ns;cur=ns}
     

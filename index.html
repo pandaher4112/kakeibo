@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="家計簿">
 <title>家計簿</title>
-<!-- V8.8.3: レシート部分OCR・曜日照合・学習型取り込み -->
+<!-- V8.8.4: 金額電卓・新規明細のレシート取り込み -->
 <style>
 :root{--bg:#f3f5f9;--card:#fff;--tx:#1c2430;--sub:#6b7686;--ac:#2f6fed;--line:#e3e7ee;--neg:#d6453d;--pos:#1f9d62;--hero:#2f6fed;color-scheme:light;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -307,6 +307,35 @@ body[data-list-icons="off"] .detail-key>.ui-badge.legend svg{display:none}
 #receipt_panel input[type=checkbox]{accent-color:var(--ac);width:19px;height:19px;flex:none}
 @media(max-width:360px){.receipt-fields,.receipt-bulk{gap:5px}.receipt-row{padding:9px}.receipt-file-btn{font-size:12px}.receipt-amount input{font-size:17px!important}}
 @media(max-width:440px){.receipt-fields{grid-template-columns:minmax(0,1fr)}.receipt-fields .fl input[type=date]{max-width:100%;min-width:0;appearance:none;-webkit-appearance:none;display:block}}
+
+/* V8.8.4: theme-aware amount calculator */
+[data-money]{cursor:pointer}
+[data-money][data-direct-money]{cursor:text}
+.money-calc-trigger{display:inline-grid;place-items:center;flex:none;width:38px;height:38px;border:1px solid var(--line);border-radius:11px;color:var(--ac);background:var(--bg);padding:7px}
+.money-calc-trigger svg{width:21px;height:21px}
+#ov.entry-detail .entry-receipt-open{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:44px;padding:8px 12px;margin:0 0 var(--entry-space,8px);border:1px solid var(--line);border-radius:12px;color:var(--ac);background:var(--bg);font-size:14px;font-weight:650}
+.entry-receipt-open svg{width:20px;height:20px}
+#money_calculator{position:fixed;inset:auto 0 0;margin:0 auto;width:min(100%,560px);max-width:100%;max-height:calc(100vh - 12px);max-height:calc(100dvh - 12px);padding:12px 14px calc(12px + env(safe-area-inset-bottom,0px));background:var(--card);color:var(--tx);border:1px solid var(--line);border-bottom:0;border-radius:22px 22px 0 0;box-shadow:0 -12px 45px #0004;overflow:auto;overscroll-behavior:contain}
+#money_calculator::backdrop{background:#0006}
+.money-calc-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.money-calc-head strong{font-size:15px}
+.money-calc-head div{display:flex;gap:6px}
+.money-calc-head button{background:transparent;border:1px solid var(--line);border-radius:10px;min-height:36px;padding:4px 11px;font-size:12px;color:var(--sub)}
+.money-calc-display{display:flex;flex-direction:column;align-items:flex-end;background:var(--bg);border:1px solid var(--line);border-radius:13px;padding:9px 13px;margin-bottom:10px;min-height:76px;overflow:hidden}
+#money_calc_expr{font-size:14px;color:var(--sub);width:100%;text-align:right;overflow-wrap:anywhere;min-height:22px;line-height:1.3}
+.money-calc-result-row{display:flex;justify-content:flex-end;align-items:baseline;gap:7px;width:100%;min-width:0}
+#money_calc_result{font-size:clamp(23px,6.6vw,34px);font-weight:700;line-height:1.25;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;text-align:right;min-width:0}
+.money-calc-yen{font-size:14px;color:var(--sub);flex:none}
+#money_calc_status{min-height:17px;font-size:11px;color:var(--sub);line-height:1.3;text-align:right}
+#money_calculator[data-error] #money_calc_status{color:var(--neg)}
+.money-calc-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.money-calc-grid button{min-width:0;min-height:44px;height:clamp(44px,7.7vh,61px);height:clamp(44px,7.7dvh,61px);border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--tx);font-size:clamp(20px,5.8vw,26px);font-weight:600;font-variant-numeric:tabular-nums;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.money-calc-grid button.calc-op{color:var(--ac);background:var(--card)}
+.money-calc-grid button.calc-small{font-size:17px;color:var(--sub)}
+.money-calc-grid button.calc-confirm{font-size:16px;background:var(--ac);color:var(--card);border-color:var(--ac);font-weight:750}
+.money-calc-grid button:active,.money-calc-trigger:active{transform:scale(.97);filter:brightness(.9)}
+@media(max-height:600px){#money_calculator{padding-top:7px}.money-calc-display{min-height:58px;margin-bottom:6px;padding:4px 10px}.money-calc-grid{gap:4px}.money-calc-grid button{height:44px;min-height:44px}.money-calc-head{margin-bottom:5px}}
+
 </style>
 </head>
 <body>
@@ -782,7 +811,7 @@ function loans(){
 }
 function cardSet(){return`<div class="card">${titleIcon('card','カード・連携支払方法')}`+(S.cards.length?S.cards.map(cd=>`<div class="row" data-c="${cd.id}"><span class="ui-row">${iconBadge('card',cd.id)}<span>${esc(cd.name)}<small>${DL[cd.delay]}払い${cd.acc?'・引落 '+esc(cd.acc):''}</small></span></span><span class="note">編集</span></div>`).join(''):'<p class="note">カードはまだありません</p>')+`<button class="btn" id="addcard" style="margin-top:8px">${localIcon('card','ui-button-icon')}＋ カードを追加</button><p class="note">カードで支払った支出は使用月の支出として集計します。引落口座を設定すると、支払い月にその口座の残高から引かれます。</p></div>`}
 function settings(){
-  return receiptLearningSettings()+graphSettings()+`<div class="card">${titleIcon('settings','表示設定')}<label class="theme-picker">アプリ全体の配色 <select id="app_theme">${detailThemes.map(([v,l])=>`<option value="${v}" ${detailTheme===v?'selected':''}>${l}</option>`).join('')}</select></label>${themeSwatches()}<div class="spacing-control"><div class="spacing-title"><label for="entry_space">明細・ローン・固定費入力画面の行間</label><output id="entry_space_value" for="entry_space">${entrySpace}</output></div><input id="entry_space" type="range" min="1" max="20" step="1" value="${entrySpace}"><div class="spacing-ends"><span>1　狭い</span><span>広い　20</span></div></div><p class="note">配色は全画面に、行間は明細・ローン・固定費の追加・編集画面に共通で反映し、この端末に自動保存します。</p></div>${visualEditor()}<div class="card">${titleIcon('bank','口座名と開始残高')}<label class="fl">残高の基準年月<input type="month" id="balance_start" value="${esc(balanceStartMonth())}"></label><p class="note" id="balance_anchor_hint">入力する金額は${ml(balanceStartMonth())}の前月末残高です。基準月を変更しても過去の明細や収支は移動しません。</p><div class="ar note"><span style="flex:1">口座名</span><span style="flex:1">基準月の開始残高（円）</span></div>`+S.accs.map((a,i)=>`<div class="ar"><input data-an="${i}" value="${esc(a)}"><input type="text" inputmode="numeric" data-money data-init="${i}" value="${moneyText(+S.init[a]||0)}"></div>`).join('')+`<button class="btn" id="addaccount" style="margin-top:8px">${localIcon('bank','ui-button-icon')}＋ 口座を追加</button><button class="btn" id="balance_save" style="margin-top:8px">${localIcon('save','ui-button-icon')}口座名・開始残高を保存</button><p class="note">名前を変えると、過去の明細も新しい名前に切り替わります。「${esc(S.ext)}」は残金の合計に含まれない口座です。</p></div>
+  return receiptLearningSettings()+graphSettings()+`<div class="card">${titleIcon('settings','表示設定')}<label class="theme-picker">アプリ全体の配色 <select id="app_theme">${detailThemes.map(([v,l])=>`<option value="${v}" ${detailTheme===v?'selected':''}>${l}</option>`).join('')}</select></label>${themeSwatches()}<div class="spacing-control"><div class="spacing-title"><label for="entry_space">明細・ローン・固定費入力画面の行間</label><output id="entry_space_value" for="entry_space">${entrySpace}</output></div><input id="entry_space" type="range" min="1" max="20" step="1" value="${entrySpace}"><div class="spacing-ends"><span>1　狭い</span><span>広い　20</span></div></div><p class="note">配色は全画面に、行間は明細・ローン・固定費の追加・編集画面に共通で反映し、この端末に自動保存します。</p></div>${visualEditor()}<div class="card">${titleIcon('bank','口座名と開始残高')}<label class="fl">残高の基準年月<input type="month" id="balance_start" value="${esc(balanceStartMonth())}"></label><p class="note" id="balance_anchor_hint">入力する金額は${ml(balanceStartMonth())}の前月末残高です。基準月を変更しても過去の明細や収支は移動しません。</p><div class="ar note"><span style="flex:1">口座名</span><span style="flex:1">基準月の開始残高（円）</span></div>`+S.accs.map((a,i)=>`<div class="ar"><input data-an="${i}" value="${esc(a)}"><input type="text" inputmode="none" data-money data-init="${i}" value="${moneyText(+S.init[a]||0)}"></div>`).join('')+`<button class="btn" id="addaccount" style="margin-top:8px">${localIcon('bank','ui-button-icon')}＋ 口座を追加</button><button class="btn" id="balance_save" style="margin-top:8px">${localIcon('save','ui-button-icon')}口座名・開始残高を保存</button><p class="note">名前を変えると、過去の明細も新しい名前に切り替わります。「${esc(S.ext)}」は残金の合計に含まれない口座です。</p></div>
   ${cardSet()}<div class="card">${titleIcon('tag','費目管理・開始月')}
   <details id="fee_management"><summary>費目・大項目を管理する</summary><div id="items"></div></details>
   
@@ -822,12 +851,12 @@ function comparison(el,acc,date,amount,month,shop){
 const navIcons={"home": "<path d=\"m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z\"/>", "list": "<rect x=\"5\" y=\"3\" width=\"14\" height=\"18\" rx=\"2\"/><path d=\"M9 8h6M9 12h6M9 16h4\"/>", "imports": "<path d=\"M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4\"/>", "loans": "<path d=\"m3 9 9-6 9 6H3zm2 3v6m7-6v6m7-6v6M3 21h18\"/>", "settings": "<circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2\"/>"};
 navIcons.life='<path d="M3 19h18M5 15l5-5 4 3 6-8M15 5h5v5"/>';
 const uiIcon=k=>`<svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${navIcons[k]}</svg>`;
-let importResume=null, importSnapshot=null, importScroll=0;
+let importResume=null, importSnapshot=null, importScroll=0, entryReceiptReturn=null;
 function importVersion(){return {data:S,rev:stateRevision}}
 function syncImportWorkspace(){const w=$('#import_workspace');w.hidden=view!=='imports'||!w.firstElementChild;const menu=$('#open_pdf')?.closest('.card');if(menu&&w.firstElementChild){menu.querySelectorAll('#open_pdf,#open_img,#open_csv,#open_receipt').forEach(b=>b.hidden=true);if(!menu.querySelector('.import-pending')){const n=document.createElement('p');n.className='note import-pending';n.textContent='取り込み作業を保持しています。別画面へ移動しても再開できます。';menu.append(n)}}if(!w.hidden&&importResume&&(importSnapshot?.data!==S||importSnapshot?.rev!==stateRevision)){importResume();importSnapshot=importVersion()}}
 function startImportWorkspace(){const w=$('#import_workspace');if(w.firstElementChild) return null;importResume=null;importSnapshot=importVersion();return w}
 function closeImport(){statementRead?.abort();statementRead=null;imageImportCleanup?.();imageImportCleanup=null;++pdfReadToken;++csvGeneration;importResume=null;$('#import_workspace').replaceChildren();$('#import_workspace').hidden=true;importScroll=0;render()}
-function cancelImport(){if(confirm('取り込み途中の内容を破棄しますか？'))closeImport()}
+function cancelImport(){if(confirm(entryReceiptReturn?'取り込み途中の内容を破棄して新規明細へ戻りますか？':'取り込み途中の内容を破棄しますか？')){const back=entryReceiptReturn;entryReceiptReturn=null;closeImport();if(back)back()}}
 function lifeData(){return S.life||{}}
 function lifeNum(v){return Number.isFinite(+v)?Math.max(0,+v):0}
 function lifeMonth(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')}
@@ -935,7 +964,94 @@ const moneyField=f=>f.t==='number'&&!['age','retire','years','months','delay','d
 const moneyText=v=>v==null||v===''?'':String(v).replace(/\B(?=(\d{3})+(?!\d))/g,',');
 const moneyRaw=v=>String(v).replace(/,/g,'');
 document.addEventListener('focusin',e=>{if(e.target.matches('[data-money]'))e.target.value=moneyRaw(e.target.value)});
-document.addEventListener('focusout',e=>{if(e.target.matches('[data-money]')){const v=moneyRaw(e.target.value);if(/^-?\d+$/.test(v))e.target.value=moneyText(v)}});
+document.addEventListener('focusout',e=>{if(e.target.matches('[data-money]')){const v=moneyRaw(e.target.value);if(/^-?\d+$/.test(v))e.target.value=moneyText(v);if(e.target.hasAttribute('data-direct-money')){e.target.removeAttribute('data-direct-money');e.target.inputMode='none'}}});
+const amountCalcIcon=()=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2.5" width="14" height="19" rx="2"/><path d="M8.5 6.5h7M8.5 11h1m5 0h1m-7 4h1m5 0h1m-7 3.5h1m5 0h1"/></svg>';
+const amountCalcButton=id=>`<button type="button" class="money-calc-trigger" data-calc-for="${esc(id)}" aria-label="電卓で金額を入力" title="電卓で金額を入力">${amountCalcIcon()}</button>`;
+// Parse only decimal numbers and arithmetic operators; no eval or script evaluation.
+function amountCalcEvaluate(expr){
+  if(typeof expr!=='string'||expr.length>120||!/^[-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[+*/-](?:\d+(?:\.\d*)?|\.\d+))*$/.test(expr))return {error:'式を最後まで入力してください'};
+  const first=expr.match(/^-?(?:\d+(?:\.\d*)?|\.\d+)/)[0];
+  let term=Number(first),sum=0;
+  const rest=expr.slice(first.length);for(const m of rest.matchAll(/([+*/-])(\d+(?:\.\d*)?|\.\d+)/g)){
+    const n=Number(m[2]),op=m[1];
+    if(op==='/'&&n===0)return {error:'0では割れません'};
+    if(op==='*')term*=n;else if(op==='/')term/=n;else {sum+=term;term=op==='+'?n:-n}
+    if(!Number.isFinite(term)||!Number.isFinite(sum))return {error:'計算できる範囲を超えました'}
+  }
+  const n=sum+term;if(!Number.isFinite(n)||Math.abs(n)>999999999999999)return {error:'計算できる金額の範囲を超えました'};
+  return {value:Number(n.toPrecision(15))}
+}
+function amountCalcPlain(n){return n.toLocaleString('en-US',{useGrouping:false,maximumFractionDigits:12})}
+function amountCalcFormat(s){return String(s).replace(/\d+(?:\.\d*)?/g,m=>{const [a,b]=m.split('.');return moneyText(a)+(b!==undefined?'.'+b:'')}).replace(/\*/g,' × ').replace(/\//g,' ÷ ').replace(/\+/g,' + ').replace(/-/g,' − ').trim()}
+function amountCalcStep(state,k){
+  let {expr,replace}=state,status='';
+  if(k==='AC')return {expr:'',replace:false,status:''};
+  if(k==='back')return {expr:expr.slice(0,-1),replace:false,status:''};
+  if(k==='='){
+    const r=amountCalcEvaluate(expr||'0');return r.error?{...state,status:r.error}:{expr:amountCalcPlain(r.value),replace:true,status:''}
+  }
+  if(/^[+*/-]$/.test(k)){
+    if(!expr||expr==='-'){expr=k==='-'?'-':expr;return {expr,replace:false,status:''}}
+    expr=/[+*/-]$/.test(expr)?expr.slice(0,-1)+k:expr+k;return {expr,replace:false,status:''}
+  }
+  if(/^(?:\d|00|\.)$/.test(k)){
+    if(replace){expr='';replace=false}
+    const last=expr.match(/(?:^|[+*/-])([^+*/-]*)$/)?.[1]||'';
+    if(k==='.'&&last.includes('.'))return {expr,replace,status:''};
+    if(last.replace('.','').length>=15||expr.length>=116)return {expr,replace,status:'入力できる桁数の上限です'};
+    if(k==='.')expr+=last?'.':'0.';
+    else if(last==='0')expr=expr.slice(0,-1)+(k==='00'?'0':k);
+    else expr+=!last&&k==='00'?'0':k;
+  }
+  return {expr,replace,status}
+}
+let amountCalcTarget=null,amountCalcState={expr:'',replace:true,status:''};
+function amountCalcDialog(){
+  let d=$('#money_calculator');if(d)return d;
+  d=document.createElement('dialog');d.id='money_calculator';d.setAttribute('aria-labelledby','money_calc_title');
+  const keys=[['+','＋','op'],['-','−','op'],['*','×','op'],['/','÷','op'],['7','7',''],['8','8',''],['9','9',''],['=','＝','op'],['4','4',''],['5','5',''],['6','6',''],['.','．','op'],['1','1',''],['2','2',''],['3','3',''],['back','⌫','small'],['AC','AC','small'],['0','0',''],['00','00',''],['confirm','確定','confirm']];
+  d.innerHTML=`<div class="money-calc-head"><strong id="money_calc_title">金額電卓</strong><div><button type="button" data-calc-key="keyboard">キーボード</button><button type="button" data-calc-key="close" aria-label="電卓を閉じる">閉じる</button></div></div><div class="money-calc-display"><div id="money_calc_expr" aria-label="計算式"></div><div class="money-calc-result-row"><output id="money_calc_result" aria-live="polite" tabindex="-1">0</output><span class="money-calc-yen">円</span></div><div id="money_calc_status" role="status"></div></div><div class="money-calc-grid">${keys.map(([k,label,cls])=>`<button type="button" data-calc-key="${k}" class="${cls?'calc-'+cls:''}" ${k==='back'?'aria-label="1文字削除"':k==='AC'?'aria-label="すべてクリア"':''}>${label}</button>`).join('')}</div>`;
+  document.body.append(d);
+  d.addEventListener('click',e=>{const b=e.target.closest('[data-calc-key]');if(b){e.preventDefault();amountCalcAction(b.dataset.calcKey)}else if(e.target===d){const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)amountCalcClose()}});
+  d.addEventListener('cancel',e=>{e.preventDefault();amountCalcClose()});
+  d.addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.key==='Enter'&&e.target.closest('button'))return;const k=e.key==='Enter'?'confirm':e.key==='Backspace'?'back':e.key==='Delete'?'AC':e.key==='Escape'?'close':e.key;if(/^(?:\d|[+*/.=-]|confirm|back|AC|close)$/.test(k)){e.preventDefault();amountCalcAction(k)}});
+  return d
+}
+function amountCalcDraw(){
+  const d=amountCalcDialog(),st=amountCalcState,r=amountCalcEvaluate(st.expr||'0'),partial=/[+*/-]$/.test(st.expr)&&st.expr.length>1?amountCalcEvaluate(st.expr.slice(0,-1)):r,n=partial.error?null:partial.value;
+  $('#money_calc_expr').textContent=amountCalcFormat(st.expr)||'0';
+  $('#money_calc_result').textContent=n===null?'—':Number(n).toLocaleString('ja-JP',{maximumFractionDigits:10});
+  const fractional=n!==null&&n!==Math.trunc(n);
+  $('#money_calc_status').textContent=st.status||(fractional?'確定時に小数を四捨五入して円単位にします':'');
+  d.toggleAttribute('data-error',!!st.status)
+}
+function amountCalcOpen(input){
+  if(!input||!input.isConnected||input.disabled||input.readOnly)return;
+  const d=amountCalcDialog();if(d.open)return;
+  const value=moneyRaw(input.value).trim();amountCalcTarget=input;
+  amountCalcState={expr:/^-?\d+(?:\.\d+)?$/.test(value)?value:'',replace:true,status:''};
+  if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
+  if(typeof d.showModal!=='function'){amountCalcTarget=null;input.setAttribute('data-direct-money','');input.inputMode='decimal';input.focus();toast('このブラウザではキーボードで入力してください');return}
+  amountCalcDraw();d.showModal();$('#money_calc_result').focus()
+}
+function amountCalcClose(){const d=$('#money_calculator');if(d?.open)d.close();amountCalcTarget=null}
+function amountCalcAction(k){
+  const target=amountCalcTarget;
+  if(k==='close'){amountCalcClose();return}
+  if(k==='keyboard'){amountCalcClose();if(target?.isConnected&&!target.disabled){target.setAttribute('data-direct-money','');target.inputMode='decimal';target.focus();target.select()}return}
+  if(k==='confirm'){
+    const r=amountCalcEvaluate(amountCalcState.expr||'0');if(r.error){amountCalcState.status=r.error;amountCalcDraw();return}
+    const value=Math.sign(r.value)*Math.round(Math.abs(r.value));
+    amountCalcClose();if(target?.isConnected&&!target.disabled&&!target.readOnly){target.value=moneyText(value);target.dispatchEvent(new Event('input',{bubbles:true}));target.dispatchEvent(new Event('change',{bubbles:true}))}
+    return
+  }
+  amountCalcState=amountCalcStep(amountCalcState,k);amountCalcDraw()
+}
+// Capture taps before native numeric keyboards are displayed; physical keyboard users can
+// still type directly when tabbing to a field, or choose the explicit keyboard button.
+document.addEventListener('click',e=>{const b=e.target.closest('[data-calc-for]');const t=b?document.getElementById(b.dataset.calcFor):e.target.closest('input[data-money]');if(t&&!t.disabled&&!t.readOnly&&!t.hasAttribute('data-direct-money')){e.preventDefault();e.stopPropagation();amountCalcOpen(t)}},true);
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('input[data-money]')&&!e.target.hasAttribute('data-direct-money')&&!e.target.disabled&&!e.target.readOnly){e.preventDefault();amountCalcOpen(e.target)}});
+
 
 function lockEntryScroll(){
   if(entryScrollY!==null)return;
@@ -960,11 +1076,11 @@ function openForm(title,fieldsFn,v,onSave,onDel,options={}){
     $('#sheet').innerHTML=(compactMode?`<div class="entry-head"><button id="entry_back">‹ ${fixedMode?'固定費一覧':view==='loans'?'ローン一覧':view==='list'?'明細一覧':'ホーム'}</button><strong>${loanMode||fixedMode?title:v.type==='inc'?'収入':v.type==='xfer'?'振替':'支出'}</strong><span aria-hidden="true"></span></div>`:`<h3>${title}</h3>`)+fs.map(f=>{
       const id='f_'+f.k;
       if(entryMode&&f.k==='newItem')return `<details class="entry-extra" ${v.newItem?'open':''}><summary>＋ 新しい費目を追加</summary><label class="fl">新規費目<input id="${id}" type="text" value="${esc(v.newItem||'')}"></label></details>`;
-      if(f.t==='seg')return`<div class="seg">${f.o.map(o=>`<button data-k="${f.k}" data-v="${o[0]}" class="${v[f.k]===o[0]?'on':''}">${o[1]}</button>`).join('')}</div>`;
+      if(f.t==='seg')return`<div class="seg">${f.o.map(o=>`<button data-k="${f.k}" data-v="${o[0]}" class="${v[f.k]===o[0]?'on':''}">${o[1]}</button>`).join('')}</div>${entryMode&&options.newEntry&&v.type==='exp'?`<button type="button" id="entry_receipt_open" class="entry-receipt-open">${localIcon('document')}レシート取り込み</button>`:''}`;
       if(f.t==='sel')return`<label class="fl">${f.l}<select id="${id}">${f.o.map(o=>{const a=Array.isArray(o)?o:[o,o];return`<option value="${esc(a[0])}" ${String(a[0])===String(v[f.k])?'selected':''}>${esc(a[1])}</option>`}).join('')}</select></label>`;
       if(f.t==='chk')return`<label class="fl c"><input type="checkbox" id="${id}" ${v[f.k]?'checked':''}>${f.l}</label>`;
-      const input=`<input id="${id}" type="${moneyField(f)?'text':f.t}" ${f.t==='number'?'inputmode="numeric"':''} ${moneyField(f)?'data-money':''} value="${esc(moneyField(f)?moneyText(v[f.k]):v[f.k]==null?'':v[f.k])}">`;
-      if(compactMode&&(moneyField(f)||loanMode&&['months','payDay','fundDay'].includes(f.k)))return `<label class="fl">${f.l}<span class="entry-money">${input}<span class="money-unit">${loanMode&&f.k==='months'?'か月':loanMode&&['payDay','fundDay'].includes(f.k)?'日':'円'}</span></span></label>`;
+      const input=`<input id="${id}" type="${moneyField(f)?'text':f.t}" ${f.t==='number'?(moneyField(f)?'inputmode="none"':'inputmode="numeric"'):''} ${moneyField(f)?'data-money':''} value="${esc(moneyField(f)?moneyText(v[f.k]):v[f.k]==null?'':v[f.k])}">`;
+      if(compactMode&&(moneyField(f)||loanMode&&['months','payDay','fundDay'].includes(f.k)))return `<label class="fl">${f.l}<span class="entry-money">${input}<span class="money-unit">${loanMode&&f.k==='months'?'か月':loanMode&&['payDay','fundDay'].includes(f.k)?'日':'円'}</span>${moneyField(f)?amountCalcButton(id):''}</span></label>`;
       if(entryMode&&f.k==='loanEndDate')return `<label class="fl">${f.l}${input}</label><p class="loan-end-note linked-end-note">同じローン名の返済明細に共通。空欄で保存すると解除します。</p>`;
       return `<label class="fl">${f.l}${!compactMode&&moneyField(f)?'（円）':''}${input}</label>`;
     }).join('')+(loanMode?'<p id="loan_end_preview" role="status"></p><p class="loan-end-note">終了日を入力すると返済期間を自動計算します。毎月の返済日は1〜31日（31は月末）。空欄は月末に仮表示し、最終月は終了予定日を優先します。</p><p class="loan-funding-note">振替元口座を選ぶと返済額を引落口座へ自動振替します。振替開始月以降が対象。振替日は空欄なら返済日、返済日より後の場合も返済日になります。同月の同額・同方向の支出対象外振替がある場合は1件ずつ自動振替を省略します。</p>':'')+`${v.copyFn?'<div class="btns"><button id="f_c0">当月にコピー</button><button id="f_c1">次月にコピー</button></div>':''}<div class="btns">${onDel?'<button id="f_del" class="danger">削除</button>':''}<button id="f_cancel">閉じる</button><button id="f_ok" class="pri">保存</button></div>`;
@@ -977,6 +1093,15 @@ function openForm(title,fieldsFn,v,onSave,onDel,options={}){
     if(loanMode){const update=()=>updateLoanEndForm();for(const id of ['#f_start','#f_endDate','#f_months']){$(id).oninput=update;$(id).onchange=update}update()}
     if(entryMode&&$('#f_loanPayment'))$('#f_loanPayment').onchange=()=>{collect();draw()};
     const it=$('#f_item');if(it&&v.type==='xfer')it.onchange=()=>{const c=$('#f_asExp');if(c)c.checked=it.value!=='引出し'};
+    const receiptBtn=$('#entry_receipt_open');
+    if(receiptBtn)receiptBtn.onclick=()=>{
+      if($('#import_workspace').firstElementChild){toast('取り込み作業が残っています。取込画面で完了または閉じてからお試しください');return}
+      collect();
+      if((v.amt!==''&&v.amt!==0||String(v.note||'').trim()||String(v.newItem||'').trim())&&!confirm('レシート取り込みで登録した場合、手入力途中の明細は保存されません。取り込みを閉じた場合は入力画面に戻れます。続けますか？'))return;
+      const origin=view,originMonth=cur,originY=entryScrollY??window.scrollY;
+      entryReceiptReturn=()=>{view=origin;cur=originMonth;render();window.scrollTo(0,originY);openForm(title,fieldsFn,v,onSave,onDel,options)};
+      close();view='imports';render();window.scrollTo(0,0);armReceiptImport()
+    };
     $('#f_cancel').onclick=close;
     if(compactMode)$('#entry_back').onclick=close;
     if(v.copyFn){$('#f_c0').onclick=()=>{collect();v.copyFn(0)};$('#f_c1').onclick=()=>{collect();v.copyFn(1)}}
@@ -1015,7 +1140,7 @@ function editEntry(id){
     if(v.type==='exp'){o.loanPayment=!!v.loanPayment;o.loanName=v.loanPayment?String(v.loanName||'').trim():''}else if(ex){delete ex.loanPayment;delete ex.loanName}
     saveEntryLoanDate(v);
     if(ex){if(o.type!=='exp'||o.acc!==ex.acc||o.d!==ex.d){delete ex.dueDate;delete ex.importTime;}Object.assign(ex,o)}else S.tx.push(o);if(!pieFilter&&!graphReturn)cur=o.m;selectedDay='';
-  },ex?()=>{S.tx=S.tx.filter(t=>t.id!==id)}:null);
+  },ex?()=>{S.tx=S.tx.filter(t=>t.id!==id)}:null,{newEntry:!ex});
 }
 function loanFields(){
   return [{k:'name',t:'text',l:'用途'},{k:'amount',t:'number',l:'金額'},{k:'start',t:'month',l:'開始月'},{k:'payDay',t:'number',l:'毎月の返済日'},{k:'endDate',t:'date',l:'終了予定日'},{k:'months',t:'number',l:'返済期間'},{k:'acc',t:'sel',l:'引落口座',o:[['','なし（残高対象外）'],...S.accs.filter(a=>a!==S.ext)]},{k:'fundAcc',t:'sel',l:'振替元口座',o:[['','振替なし'],...S.accs.filter(a=>a!==S.ext)]},{k:'fundStart',t:'month',l:'振替開始月'},{k:'fundDay',t:'number',l:'振替日（任意）'},{k:'note',t:'text',l:'備考'}];
@@ -1527,7 +1652,7 @@ function renderImagePreview(out,info,lib,imageUrl){
     div.innerHTML='<label class="fl c"><input type="checkbox" data-img-check> 明細 '+index+' を登録</label>'
       +'<small data-img-flag></small><div class="img_grid">'
       +'<label class="fl">利用日'+importOptionalBadge+'<input data-img-date type="date"></label>'
-      +'<label class="fl">金額（円）'+importOptionalBadge+'<input data-img-amount data-money type="text" inputmode="decimal" maxlength="16"></label></div>'
+      +'<label class="fl">金額（円）'+importOptionalBadge+'<input data-img-amount data-money type="text" inputmode="none" maxlength="16"></label></div>'
       +'<label class="fl">店名・メモ'+importOptionalBadge+'<input data-img-shop type="text" maxlength="160"></label>'
       +'<label class="fl">費目<select data-img-cat data-import-category>'+importCats.options()+'</select></label>'+importCatButton
       +'<small data-img-raw></small>';
@@ -2033,7 +2158,7 @@ function armReceiptImport(){
   <button type="button" class="btn" id="receipt_manual">＋ 手入力・OCRテキストから追加</button><p id="receipt_status" role="status" aria-live="polite" class="note"></p>
   <div id="receipt_bulk" hidden><div class="receipt-bulk"><label class="fl">支払方法の一括設定<select id="receipt_all_acc"></select></label><label class="fl">費目の一括設定<select id="receipt_all_fee"></select></label></div></div>
   <div id="receipt_rows"></div><div id="receipt_confirm_area" hidden><p id="receipt_review" class="note" role="status"></p><label class="fl c import_required import_check"><input type="checkbox" id="receipt_confirm">日付・税込合計・支払方法・費目を原本と照合しました${importBadge}</label><button type="button" class="btn receipt-commit" id="receipt_commit" disabled>${localIcon('save','ui-button-icon')}選択した明細を登録</button></div>
-  <button class="btn" type="button" id="receipt_exit">閉じる</button></section>`;
+  <button class="btn" type="button" id="receipt_exit">${entryReceiptReturn?'新規明細へ戻る':'閉じる'}</button></section>`;
   if(view==='settings'){view='imports';render()}else syncImportWorkspace();
   sheet.scrollIntoView?.({block:'start'});
   const rows=[],out=$('#receipt_rows'),status=$('#receipt_status'),confirmBox=$('#receipt_confirm'),commit=$('#receipt_commit');
@@ -2050,7 +2175,7 @@ function armReceiptImport(){
     ${r.url?`<details class="receipt-photo"><summary>原本の写真を表示</summary><img src="${esc(r.url)}" alt="レシート原本" ></details>`:''}
     <p data-r="status" role="status" class="note">${esc(r.status||'')}</p>
     ${r.file?`<div class="receipt-rotate"><label class="fl">読み取り時の回転角<select data-r="angle" ${disabled}>${[0,90,180,270,-6,-3,3,6,84,87,93,96,174,177,183,186,264,267,273,276].map(a=>`<option value="${a}" ${r.angle===a?'selected':''}>${a}°</option>`).join('')}</select></label><button type="button" class="btn" data-r="retry" ${disabled}>回転・再読み取り</button></div>`:''}
-    <div class="receipt-fields"><label class="fl">利用日<input type="date" data-r="date" value="${esc(r.date)}" ${disabled}></label><label class="fl receipt-amount">税込合計（円）<input type="text" inputmode="numeric" data-money data-r="amount" value="${esc(r.amount)}" placeholder="金額を確認" ${disabled}></label>
+    <div class="receipt-fields"><label class="fl">利用日<input type="date" data-r="date" value="${esc(r.date)}" ${disabled}></label><label class="fl receipt-amount">税込合計（円）<input type="text" inputmode="none" data-money data-r="amount" value="${esc(r.amount)}" placeholder="金額を確認" ${disabled}></label>
     <label class="fl receipt-wide">店舗名・備考<input type="text" data-r="shop" value="${esc(r.shop)}" ${disabled}></label>
     <label class="fl receipt-wide">支払方法・口座<select data-r="acc" ${disabled}>${opts(r)}</select></label>
     ${r.parsed?.paymentHint?`<div class="receipt-wide"><p class="note">支払方法候補：${esc(r.parsed.paymentHint)}</p>${!r.acc?receiptIssuerChoices(r.parsed).map(c=>`<button type="button" class="btn" data-r="issuer" data-acc="${esc('c:'+c.id)}" ${disabled}>${esc(c.name)}を選択</button>`).join(''):''}</div>`:''}
@@ -2155,7 +2280,7 @@ function armReceiptImport(){
     const learnedRules=review.filter(x=>x.r.checked&&!x.exact&&x.valid&&(!x.possible||x.r.allowDup)).reduce((rules,x)=>receiptLearnUpdate(rules,x.r),receiptLearnRules());
     const next={...S,receiptLearning:learnedRules,lastImport:new Date().toISOString(),exp:[...new Set([...S.exp,...entries.map(t=>t.item)])],tx:[...S.tx,...entries]};
     try{localStorage.setItem(KEY,JSON.stringify(next))}catch(e){stat('保存できませんでした。既存の明細は変更していません。');return}
-    S=next;cur=entries.reduce((m,t)=>t.m>m?t.m:m,entries[0].m);view='list';listMode='days';graphReturn=null;pieFilter=null;accountFilter=null;flt=null;selectedDay='';closeImport();window.scrollTo(0,0);toast(entries.length+'件のレシートを登録しました');
+    S=next;entryReceiptReturn=null;cur=entries.reduce((m,t)=>t.m>m?t.m:m,entries[0].m);view='list';listMode='days';graphReturn=null;pieFilter=null;accountFilter=null;flt=null;selectedDay='';closeImport();window.scrollTo(0,0);toast(entries.length+'件のレシートを登録しました');
   };
   imageImportCleanup=()=>{closed=true;controller?.abort();if(worker){const w=worker;worker=null;void w.terminate().catch(()=>{})}for(const r of rows)if(r.url)URL.revokeObjectURL(r.url);};
   updateBulk();refresh()
